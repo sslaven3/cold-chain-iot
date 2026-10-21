@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- xUnit v3 test projects are self-hosting executables -->
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Cargo.Data\Cargo.Data.csproj" />
+  </ItemGroup>
+
+  <!-- Shared contracts and migrations, so a change on either side fails these tests. -->
+  <ItemGroup>
+    <None Include="..\..\..\contracts\examples\*.json" LinkBase="contracts\examples" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\db\migrations\*.sql" LinkBase="db\migrations" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

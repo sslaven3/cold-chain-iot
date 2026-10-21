@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/sslaven3/cold-chain-iot/contracts/status.schema.json",
+  "title": "Truck connectivity status (v1)",
+  "description": "Retained payload on wvicba/v1/trucks/{truck_id}/status. The truck publishes `online` on connect; its MQTT Last Will publishes `offline` if it drops without a clean disconnect.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "truck_id", "state"],
+  "properties": {
+    "v": { "const": 1 },
+    "truck_id": { "type": "string", "pattern": "^TRK-[0-9]{2,}$" },
+    "state": { "enum": ["online", "offline"] },
+    "boot_id": { "type": ["string", "null"] },
+    "at": {
+      "type": ["string", "null"], "format": "date-time",
+      "description": "Device time when published. The LWT is set at connect time, so ingest should use received_at for offline transitions."
+    }
+  }
+}

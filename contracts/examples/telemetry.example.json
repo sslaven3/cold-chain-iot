@@ -1,0 +1,20 @@
+{
+  "v": 1,
+  "truck_id": "TRK-07",
+  "boot_id": "b3f1",
+  "seq": 18234,
+  "event_time": "2026-11-12T15:04:10Z",
+  "sent_time": "2026-11-12T15:41:02Z",
+  "buffered": true,
+  "shipment_id": "SHIP-0042",
+  "cargo_temp_c": [24.8, 26.1],
+  "ambient_temp_c": 31.2,
+  "humidity_pct": 48.0,
+  "light_lux": 3.0,
+  "shock_g": 0.4,
+  "door_open": false,
+  "gps": { "lat": 39.6295, "lon": -79.9559, "speed_kph": 0.0, "heading": 0 },
+  "battery_pct": 81,
+  "rssi_dbm": -97,
+  "buffer_depth": 221
+}

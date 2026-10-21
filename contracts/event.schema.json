@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/sslaven3/cold-chain-iot/contracts/event.schema.json",
+  "title": "Truck device event (v1)",
+  "description": "Payload on wvicba/v1/trucks/{truck_id}/events. Shares the (truck_id, boot_id, seq) sequence with telemetry so gaps are detectable across both topics.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "truck_id", "boot_id", "seq", "event_time", "sent_time", "buffered", "type"],
+  "properties": {
+    "v": { "const": 1 },
+    "truck_id": { "type": "string", "pattern": "^TRK-[0-9]{2,}$" },
+    "boot_id": { "type": "string", "minLength": 1, "maxLength": 32 },
+    "seq": { "type": "integer", "minimum": 0 },
+    "event_time": { "type": "string", "format": "date-time" },
+    "sent_time": { "type": "string", "format": "date-time" },
+    "buffered": { "type": "boolean" },
+    "shipment_id": { "type": ["string", "null"] },
+    "type": { "enum": ["door_open", "door_close", "shock", "boot", "power_loss", "power_restore"] },
+    "value": { "type": ["number", "null"], "description": "e.g. peak g for shock events." },
+    "detail": { "type": ["string", "null"], "maxLength": 500 }
+  }
+}

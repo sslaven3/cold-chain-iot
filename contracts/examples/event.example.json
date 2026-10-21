@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "truck_id": "TRK-07",
+  "boot_id": "b3f1",
+  "seq": 18235,
+  "event_time": "2026-11-12T15:04:12Z",
+  "sent_time": "2026-11-12T15:41:02Z",
+  "buffered": true,
+  "shipment_id": "SHIP-0042",
+  "type": "door_open",
+  "value": null,
+  "detail": null
+}

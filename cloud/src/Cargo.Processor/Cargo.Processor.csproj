@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <!-- LISTEN readings_ingested -> excursions, gaps, verdicts, live/retroactive alerts. -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Cargo.Data\Cargo.Data.csproj" />
+  </ItemGroup>
+
+</Project>

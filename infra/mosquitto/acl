@@ -1,0 +1,16 @@
+# Mosquitto ACLs. Topic layout: contracts/topics.md
+
+# Cloud ingest: read every truck topic (incl. via $share/ingest/...),
+# write downlink commands.
+user cargo-ingest
+topic read wvicba/v1/trucks/+/telemetry
+topic read wvicba/v1/trucks/+/events
+topic read wvicba/v1/trucks/+/status
+topic write wvicba/v1/trucks/+/cmd
+
+# Trucks: each username is its truck id (TRK-01, ...). A truck may only
+# publish its own topics and read its own command topic.
+pattern write wvicba/v1/trucks/%u/telemetry
+pattern write wvicba/v1/trucks/%u/events
+pattern readwrite wvicba/v1/trucks/%u/status
+pattern read wvicba/v1/trucks/%u/cmd

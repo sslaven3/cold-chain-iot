@@ -1,0 +1,19 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # TODO: enable once each .NET service exposes /metrics (prometheus-net).
+  # - job_name: cargo-api
+  #   static_configs:
+  #     - targets: ["cargo-api:8080"]
+  # - job_name: cargo-ingest
+  #   static_configs:
+  #     - targets: ["cargo-ingest:9091"]
+  # - job_name: cargo-processor
+  #   static_configs:
+  #     - targets: ["cargo-processor:9091"]

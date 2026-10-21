@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "truck-sim"
+version = "0.1.0"
+description = "Simulated WVICBA delivery trucks: sensor models, store-and-forward buffer, fault injection."
+requires-python = ">=3.12"
+dependencies = [
+    "paho-mqtt>=2.1,<3",
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.32,<1",
+]
+
+[project.optional-dependencies]
+noaa = ["pandas>=2.2", "boto3>=1.35"]
+dev = ["pytest>=8.3", "jsonschema>=4.23", "ruff>=0.7"]
+
+[project.scripts]
+truck-sim = "truck_sim.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
