@@ -35,7 +35,7 @@ Prerequisites: Docker with Compose v2. For component work you also need Python 3
 the .NET 10 SDK and Node 22.
 
 ```bash
-cp .env.example .env                 # then replace every change-me
+cp .env.example .env                 # then replace every REPLACE_ME (instructions inside)
 sh scripts/make-mqtt-passwd.sh       # generates infra/mosquitto/passwd (gitignored)
 docker compose up -d --build
 docker compose ps
