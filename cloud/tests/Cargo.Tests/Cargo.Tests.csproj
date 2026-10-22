@@ -22,6 +22,7 @@
   <ItemGroup>
     <None Include="..\..\..\contracts\examples\*.json" LinkBase="contracts\examples" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\db\migrations\*.sql" LinkBase="db\migrations" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\db\seed\*.sql" LinkBase="db\seed" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

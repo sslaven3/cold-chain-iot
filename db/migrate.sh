@@ -23,3 +23,11 @@ for f in /db/migrations/*.sql; do
 done
 
 echo "migrate: done"
+
+# Development seed data (db/seed/*.sql). Each file guards itself, so re-running is a no-op.
+if [ "${SEED_DEV_DATA:-false}" = "true" ]; then
+  for f in /db/seed/*.sql; do
+    echo "seed: applying $(basename "$f")"
+    $PSQL --single-transaction -f "$f"
+  done
+fi

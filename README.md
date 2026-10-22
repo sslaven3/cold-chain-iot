@@ -18,7 +18,7 @@ and rebuilds an accurate incident timeline, and it never reports a false "safe".
 | [`eval/`](eval/) | Evaluation harness (Python): scenario matrix, scoring, proxy vs. sensor | Sean |
 | [`cloud/`](cloud/) | .NET solution: `Cargo.Ingest`, `Cargo.Processor`, `Cargo.Api`, `Cargo.Data`, tests | Leo |
 | [`web/`](web/) | React + Vite dashboard (fleet map, shipments, timeline, review) | Sean |
-| [`db/`](db/) | SQL-first schema (`migrations/*.sql`) + migrate script | co-owned |
+| [`db/`](db/) | SQL-first schema (`migrations/*.sql`), migrate script, dev seed data + [schema tour](db/seed/README.md) | co-owned |
 | [`contracts/`](contracts/) | MQTT payload JSON Schemas, topic map, OpenAPI snapshot | co-owned |
 | [`infra/`](infra/) | Mosquitto, Caddy, Prometheus, Grafana configs | Sean |
 | [`scripts/`](scripts/) | MQTT password generation, network-cut demo tooling | Sean |
