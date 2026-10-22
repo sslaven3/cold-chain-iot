@@ -39,6 +39,16 @@ def test_truck_sample_matches_telemetry_schema() -> None:
     assert msg["seq"] == 1
 
 
+def test_truck_step_messages_match_schemas() -> None:
+    truck = Truck("TRK-02", SyntheticAmbient(seed=2), random.Random(2), start_city="Elkins")
+    t = datetime(2026, 7, 12, 18, 0, tzinfo=UTC)
+    kind, boot = truck.boot(t)
+    _validate(boot, "event.schema.json")
+    for i in range(1, 1500):
+        for kind, msg in truck.step(t + timedelta(seconds=10 * i), timedelta(seconds=10)):
+            _validate(msg, "telemetry.schema.json" if kind == "telemetry" else "event.schema.json")
+
+
 def test_status_payload_matches_schema() -> None:
     msg = payload.status(truck_id="TRK-01", state="online", boot_id="ab12",
                          at=datetime(2026, 7, 12, tzinfo=UTC))

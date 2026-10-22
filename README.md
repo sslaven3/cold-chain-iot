@@ -69,9 +69,12 @@ Per-component dev loops are in each folder's README.
 
 ## Status
 
-Skeleton as of 2026-10-21: the schema, contracts, Compose stack, CI and the service shells
-are in place. The stack starts, migrations apply, and `/api/trucks` returns the seeded
-fleet. MQTT publishing (sim) and subscribing (ingest) are the Oct 28 sprint work.
+As of 2026-10-22: the schema, contracts, Compose stack, CI and the service shells are in
+place. The stack starts, migrations apply, and `/api/trucks` returns the seeded fleet.
+The simulator publishes over MQTT with store-and-forward buffering, status and Last Will;
+a 75 s network cut on 12 trucks lost and duplicated nothing (`sim/README.md`). Ingest
+(MQTT → Postgres) is the remaining Oct 28 sprint work. Until it lands, `truck-watch`
+shows what the cloud would receive.
 
 ## Workflow
 

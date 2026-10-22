@@ -50,6 +50,25 @@ def telemetry(*, truck_id: str, boot_id: str, seq: int, event_time: datetime,
     }
 
 
+def event(*, truck_id: str, boot_id: str, seq: int, event_time: datetime,
+          shipment_id: str | None, type: str, value: float | None = None,
+          detail: str | None = None) -> dict[str, Any]:
+    """Device event. sent_time/buffered are finalized by the uplink at send time."""
+    return {
+        "v": SCHEMA_VERSION,
+        "truck_id": truck_id,
+        "boot_id": boot_id,
+        "seq": seq,
+        "event_time": iso(event_time),
+        "sent_time": iso(event_time),
+        "buffered": False,
+        "shipment_id": shipment_id,
+        "type": type,
+        "value": value,
+        "detail": detail,
+    }
+
+
 def status(*, truck_id: str, state: str, boot_id: str | None,
            at: datetime | None) -> dict[str, Any]:
     return {"v": SCHEMA_VERSION, "truck_id": truck_id, "state": state, "boot_id": boot_id,

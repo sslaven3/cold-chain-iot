@@ -38,6 +38,10 @@ Cloud ingest subscribes with a shared subscription so 1–2 workers split the lo
   lost or still buffered regardless of topic.
 - All logic orders by `event_time`, never arrival order. `received_at` is stamped by
   ingest; `received_at - event_time` is lateness.
+- `buffered: true` means the message waited in the truck's store-and-forward buffer
+  instead of going out on the first attempt. `sent_time` is the device clock at the
+  gateway's send attempt. A message the MQTT client re-sends after a reconnect keeps its
+  first `sent_time`, so measure delivery lateness with `received_at`, not `sent_time`.
 
 ## OpenAPI
 

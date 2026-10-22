@@ -19,12 +19,16 @@ dev = ["pytest>=8.3", "jsonschema>=4.23", "ruff>=0.7"]
 
 [project.scripts]
 truck-sim = "truck_sim.__main__:main"
+truck-watch = "truck_sim.watch:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Integration tests need a running broker: pytest -m integration (see tests/README.md)
+addopts = "-m 'not integration'"
+markers = ["integration: needs a live Mosquitto broker"]
 
 [tool.ruff]
 line-length = 100

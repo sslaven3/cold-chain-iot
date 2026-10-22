@@ -15,6 +15,9 @@ class SimConfig:
     mqtt_host: str = field(default_factory=lambda: _env("MQTT_HOST", "localhost"))
     mqtt_port: int = field(default_factory=lambda: int(_env("MQTT_PORT", "1883")))
     mqtt_truck_password: str = field(default_factory=lambda: _env("MQTT_TRUCK_PASSWORD", ""))
+    # The broker fires the Last Will ~1.5x keepalive after a truck goes silent
+    mqtt_keepalive_s: int = field(default_factory=lambda: int(_env("MQTT_KEEPALIVE_S", "30")))
+    max_inflight: int = 100
     num_trucks: int = field(default_factory=lambda: int(_env("NUM_TRUCKS", "12")))
     # simulated seconds per wall-clock second
     sim_speed: float = field(default_factory=lambda: float(_env("SIM_SPEED", "1")))
