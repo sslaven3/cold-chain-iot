@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Options;
+using MQTTnet;
+using MQTTnet.Formatter;
 
 namespace Cargo.Ingest;
 
@@ -22,6 +24,24 @@ public sealed class IngestWorker(
     IOptions<MqttOptions> mqtt,
     IOptions<IngestOptions> ingest) : BackgroundService
 {
+
+    MqttClientFactory mqttFactory = new MqttClientFactory();
+
+    private async void Initialize()
+    {
+        //var mqttClient = mqttFactory.CreateMqttClient();
+
+        using var mqttClient = mqttFactory.CreateMqttClient();
+        var mqttClientOptions = new MqttClientOptionsBuilder().WithTcpServer("broker.hivemq.com").WithProtocolVersion(MqttProtocolVersion.V500).Build();
+
+        // In MQTTv5 the response contains much more information.
+        var response = await mqttClient.ConnectAsync(mqttClientOptions, CancellationToken.None);
+
+        Console.WriteLine("The MQTT client is connected.");
+
+        Console.WriteLine(response.ToString());
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         logger.LogInformation(
