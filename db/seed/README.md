@@ -55,11 +55,35 @@ carriers ─< trucks ─< devices                    product_profiles (limits pe
   audit_log (append-only), ingest_stats, rejected_messages: operational record
 ```
 
+### Which readings belong to a shipment: `shipment_readings`
+
+The live simulator sends `shipment_id: null`: a truck doesn't know what it's carrying.
+A shipment is created through the API, and its depart/arrive actions set `departed_at`
+and `arrived_at`. A reading belongs to the shipment its truck was carrying at
+`event_time`. Because `readings` is append-only, that link can't be written back into
+the table, so migration V003 provides it as views:
+
+| View | Rows | `linked_by` |
+|---|---|---|
+| `shipment_readings` | every reading, tagged with its `shipment_id` | `device` if the payload carried a `shipment_id` (seed data, ESP32), otherwise `window`: same truck, `departed_at <= event_time < arrived_at` (or still in transit) |
+| `shipment_device_events` | the same for door, shock, boot and power events | same rule |
+
+**Always query shipment data through these views**, never `readings.shipment_id`, or
+everything the live simulator sends will be missing. Readings outside every shipment
+(a parked truck, a truck with nothing booked) appear in neither view but stay in
+`readings`.
+
+For the window rule to be unambiguous, **a truck carries one shipment at a time**: the
+constraint `shipments_one_in_progress_per_truck` rejects a departure (SQLSTATE `23P01`)
+that would overlap another shipment on the same truck, including one still in transit.
+Scheduled shipments (`departed_at` null) are not checked, and back-to-back is fine (the
+next one may depart at the moment the last one arrived).
+
 | Table | Written by | What it holds | Seed rows |
 |---|---|---|---|
 | `carriers`, `trucks`, `devices` | migration V002 + seed | the fleet; a truck id is also its MQTT username | 3 / 16 / 17 |
 | `product_profiles` | migration V002 | limits per container: 0–29.4 °C, minutes allowed outside, light and shock limits | 3 |
-| `shipments` | API | one delivery: what, which truck, route, verdict, review outcome | 10 |
+| `shipments` | API | one delivery: what, which truck, route, verdict, review outcome; at most one in progress per truck | 10 |
 | `readings` | **ingest** | every telemetry sample; TimescaleDB hypertable, unique on `(truck_id, boot_id, seq, event_time)` | ~8,700 |
 | `device_events` | **ingest** | door, shock, boot, power; shares the `seq` counter with readings | 29 |
 | `connectivity_sessions` | **ingest** (status/LWT topic) | online/offline intervals per truck | 15 |
@@ -78,6 +102,8 @@ Points that are easy to miss:
   `rejected_messages`.
 - **`seq` is per `boot_id`**, shared by readings and events. A gap in `seq` means data
   was lost or is still buffered, whichever topic it was on.
+- **A shipment's readings come from `shipment_readings`**, not `readings.shipment_id`
+  (see above).
 - **Order by `event_time`, never by arrival.** `received_at - event_time` is lateness.
   `buffered = true` means the reading waited in the truck's buffer.
 - **"Incomplete" is never "Not Flagged".** Missing data can't prove the beer was safe.
@@ -117,7 +143,7 @@ SELECT b.b AS bucket,
        round(max(GREATEST(r.cargo_temp_c[1], r.cargo_temp_c[2]))::numeric, 1) AS cargo_max_c,
        count(r.*) AS readings
 FROM buckets b
-LEFT JOIN readings r ON r.shipment_id = 'SHIP-0005'
+LEFT JOIN shipment_readings r ON r.shipment_id = 'SHIP-0005'
                     AND r.event_time >= b.b AND r.event_time < b.b + interval '5 min'
 GROUP BY b.b ORDER BY b.b;
 ```
@@ -183,7 +209,7 @@ SELECT s.shipment_id, t.refrigerated,
        round(max(r.ambient_temp_c)::numeric, 1) AS ambient_max_c,
        round(max(GREATEST(r.cargo_temp_c[1], r.cargo_temp_c[2]))::numeric, 1) AS cargo_max_c,
        s.verdict
-FROM shipments s JOIN trucks t USING (truck_id) JOIN readings r USING (shipment_id)
+FROM shipments s JOIN trucks t USING (truck_id) JOIN shipment_readings r USING (shipment_id)
 WHERE s.shipment_id IN ('SHIP-0002', 'SHIP-0010')
 GROUP BY s.shipment_id, t.refrigerated, s.verdict;
 ```

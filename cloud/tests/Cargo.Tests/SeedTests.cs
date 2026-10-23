@@ -115,6 +115,83 @@ public class SeedTests(SeededDatabase db) : IClassFixture<SeededDatabase>
     }
 
     [Fact]
+    public async Task Time_window_rule_matches_the_device_tags_in_the_seed()
+    {
+        // The seed tags its readings with shipment_id; the V003 window rule must pick
+        // exactly the same readings from truck + [departed_at, arrived_at).
+        var mismatches = await ScalarAsync<long>("""
+            SELECT count(*) FROM shipments s
+            WHERE (SELECT count(*) FROM readings r WHERE r.shipment_id = s.shipment_id)
+               <> (SELECT count(*) FROM readings r
+                   WHERE r.truck_id = s.truck_id AND r.event_time >= s.departed_at
+                     AND (s.arrived_at IS NULL OR r.event_time < s.arrived_at))
+            """);
+        Assert.Equal(0, mismatches);
+    }
+
+    [Fact]
+    public async Task Untagged_readings_are_linked_by_truck_and_time_window()
+    {
+        await using var tx = await db.Connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        // SHIP-0008 is in transit on TRK-13; TRK-01 has nothing in progress.
+        await InsertReadingAsync("TRK-13", "test0001", null);
+        await InsertReadingAsync("TRK-01", "test0002", null);
+        // A device-set shipment_id wins over the window.
+        await InsertReadingAsync("TRK-13", "test0003", "SHIP-0001");
+
+        Assert.Equal("SHIP-0008 window", await ScalarAsync<string>(
+            "SELECT string_agg(shipment_id || ' ' || linked_by, ', ') FROM shipment_readings WHERE boot_id = 'test0001'"));
+        Assert.Equal(0, await ScalarAsync<long>(
+            "SELECT count(*) FROM shipment_readings WHERE boot_id = 'test0002'"));
+        Assert.Equal("SHIP-0001 device", await ScalarAsync<string>(
+            "SELECT string_agg(shipment_id || ' ' || linked_by, ', ') FROM shipment_readings WHERE boot_id = 'test0003'"));
+        await tx.RollbackAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_truck_carries_one_shipment_at_a_time()
+    {
+        await using var tx = await db.Connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        // Allowed: scheduled (not departed) on a busy truck, and back-to-back after arrival.
+        await InsertShipmentAsync("TEST-0001", "TRK-13", "NULL", "NULL");
+        await InsertShipmentAsync("TEST-0002", "TRK-01",
+            "(SELECT arrived_at FROM shipments WHERE shipment_id = 'SHIP-0001')", "NULL");
+        // Rejected: departing while SHIP-0008 is still in transit on TRK-13.
+        var ex = await Assert.ThrowsAsync<PostgresException>(() =>
+            InsertShipmentAsync("TEST-0003", "TRK-13", "now() - interval '5 min'", "NULL"));
+        Assert.Equal(PostgresErrorCodes.ExclusionViolation, ex.SqlState);
+        await tx.RollbackAsync(TestContext.Current.CancellationToken);
+    }
+
+    private async Task InsertReadingAsync(string truck, string boot, string? shipment)
+    {
+        await using var cmd = new NpgsqlCommand("""
+            INSERT INTO readings (truck_id, boot_id, seq, event_time, sent_time, buffered,
+                                  shipment_id, cargo_temp_c, door_open)
+            VALUES (@truck, @boot, 1, now(), now(), false, @shipment, '{4.0,4.1}', false)
+            """, db.Connection);
+        cmd.Parameters.AddWithValue("truck", truck);
+        cmd.Parameters.AddWithValue("boot", boot);
+        cmd.Parameters.AddWithValue("shipment", (object?)shipment ?? DBNull.Value);
+        await cmd.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+    }
+
+    private async Task InsertShipmentAsync(string id, string truck, string departedSql, string arrivedSql)
+    {
+        await using var cmd = new NpgsqlCommand($"""
+            INSERT INTO shipments (shipment_id, batch_id, beer_name, brewer, container_type,
+                                   profile_id, carrier_id, truck_id, origin_name,
+                                   destination_name, departed_at, arrived_at)
+            SELECT @id, 'TEST', 'Test Lager', 'Test Brewing', 'can', 'can-std', carrier_id,
+                   truck_id, 'Morgantown', 'Elkins', {departedSql}, {arrivedSql}
+            FROM trucks WHERE truck_id = @truck
+            """, db.Connection);
+        cmd.Parameters.AddWithValue("id", id);
+        cmd.Parameters.AddWithValue("truck", truck);
+        await cmd.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task Seqs_are_contiguous_per_boot_apart_from_lost_gaps()
     {
         // readings + events share one seq per boot; only lost gaps may leave holes

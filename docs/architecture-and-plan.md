@@ -216,6 +216,7 @@ Everyone writes tests for their own component and a section of the report.
 - 2026-10-19: Team confirmed so far: Sean (device side + infra) and Leo (cloud side, C#).
 - 2026-10-19: Added optional stretch: ESP32-based hardware "truck" (or Shelly H&T) for learning and thermal-model calibration.
 - 2026-10-21: Cloud side moved from .NET 8 to .NET 10 LTS (.NET 8 support ends Nov 10, 2026, mid-project; .NET 10 is supported to Nov 2028). Packages use the newest stable release that is at least ~2 weeks old (`cloud/Directory.Packages.props`).
+- 2026-10-23: Shipments are created through the REST API (called by the web UI), with depart/arrive actions that set `departed_at`/`arrived_at`. Readings are linked to a shipment **by truck and time window** in the cloud, not stamped by the device: the simulator keeps sending `shipment_id: null`, and no `cmd` topic contract is needed. A device-set `shipment_id` (seed data, ESP32) still wins when present. `readings` is append-only, so the link is a view (`shipment_readings`, migration V003), and a truck may have only one shipment in progress at a time.
 
 ## 11. Open decisions
 
