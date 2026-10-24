@@ -1,0 +1,114 @@
+[
+    {
+        "label": "Simulated truck 1",
+        "truckId": "TRK-01",
+        "carrierId": "ridge-freight",
+        "createdAt": "2026-10-24T14:20:13.963603+00:00",
+        "refrigerated": false
+    },
+    {
+        "label": "Simulated truck 2",
+        "truckId": "TRK-02",
+        "carrierId": "mountain-haul",
+        "createdAt": "2026-10-24T14:20:13.963603+00:00",
+        "refrigerated": false
+    },
+    {
+        "label": "Simulated truck 3",
+        "truckId": "TRK-03",
+        "carrierId": "blackwater-own",
+        "createdAt": "2026-10-24T14:20:13.963603+00:00",
+        "refrigerated": false
+    },
+    {
+        "label": "Simulated truck 4",
+        "truckId": "TRK-04",
+        "carrierId": "ridge-freight",
+        "createdAt": "2026-10-24T14:20:13.963603+00:00",
+        "refrigerated": false
+    },
+    {
+        "label": "Simulated truck 5",
+        "truckId": "TRK-05",
+        "carrierId": "mountain-haul",
+        "createdAt": "2026-10-24T14:20:13.963603+00:00",
+        "refrigerated": false
+    },
+    {
+        "label": "Simulated truck 6",
+        "truckId": "TRK-06",
+        "carrierId": "blackwater-own",
+        "createdAt": "2026-10-24T14:20:13.963603+00:00",
+        "refrigerated": false
+    },
+    {
+        "label": "Simulated truck 7",
+        "truckId": "TRK-07",
+        "carrierId": "ridge-freight",
+        "createdAt": "2026-10-24T14:20:13.963603+00:00",
+        "refrigerated": false
+    },
+    {
+        "label": "Simulated truck 8",
+        "truckId": "TRK-08",
+        "carrierId": "mountain-haul",
+        "createdAt": "2026-10-24T14:20:13.963603+00:00",
+        "refrigerated": false
+    },
+    {
+        "label": "Simulated truck 9",
+        "truckId": "TRK-09",
+        "carrierId": "blackwater-own",
+        "createdAt": "2026-10-24T14:20:13.963603+00:00",
+        "refrigerated": false
+    },
+    {
+        "label": "Simulated truck 10",
+        "truckId": "TRK-10",
+        "carrierId": "ridge-freight",
+        "createdAt": "2026-10-24T14:20:13.963603+00:00",
+        "refrigerated": false
+    },
+    {
+        "label": "Simulated truck 11",
+        "truckId": "TRK-11",
+        "carrierId": "mountain-haul",
+        "createdAt": "2026-10-24T14:20:13.963603+00:00",
+        "refrigerated": false
+    },
+    {
+        "label": "Simulated truck 12",
+        "truckId": "TRK-12",
+        "carrierId": "blackwater-own",
+        "createdAt": "2026-10-24T14:20:13.963603+00:00",
+        "refrigerated": false
+    },
+    {
+        "label": "Simulated truck 13",
+        "truckId": "TRK-13",
+        "carrierId": "ridge-freight",
+        "createdAt": "2026-10-24T14:20:13.963603+00:00",
+        "refrigerated": false
+    },
+    {
+        "label": "Simulated truck 14",
+        "truckId": "TRK-14",
+        "carrierId": "mountain-haul",
+        "createdAt": "2026-10-24T14:20:13.963603+00:00",
+        "refrigerated": false
+    },
+    {
+        "label": "Simulated truck 15",
+        "truckId": "TRK-15",
+        "carrierId": "blackwater-own",
+        "createdAt": "2026-10-24T14:20:13.963603+00:00",
+        "refrigerated": false
+    },
+    {
+        "label": "Reefer truck (comparison)",
+        "truckId": "TRK-16",
+        "carrierId": "mountain-haul",
+        "createdAt": "2026-10-24T14:20:15.055721+00:00",
+        "refrigerated": true
+    }
+]

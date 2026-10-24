@@ -1,0 +1,64 @@
+{
+    "brewer": "Tygart Valley Brewhouse",
+    "origin": {
+        "lat": 40.064,
+        "lon": -80.7209,
+        "zip": "26003",
+        "name": "Wheeling"
+    },
+    "status": "arrived",
+    "batchId": "TV-2026-118",
+    "profile": {
+        "name": "Aluminum can (standard)",
+        "maxTempC": 29.4,
+        "minTempC": 0,
+        "maxShockG": 8,
+        "profileId": "can-std",
+        "maxLightLux": null,
+        "allowedMinutesOut": 30
+    },
+    "reviews": [
+        {
+            "id": 3,
+            "notes": "40 minutes of readings lost during an outage. The rest of the trip was in range, but the gap cannot be verified.",
+            "outcome": "Not Enough Information",
+            "reviewer": "qc.demo",
+            "createdAt": "2026-09-11T13:50:00+00:00"
+        }
+    ],
+    "truckId": "TRK-05",
+    "verdict": "Incomplete / Unable to Verify",
+    "beerName": "Tygart Lager",
+    "arrivedAt": "2026-09-10T17:50:00+00:00",
+    "carrierId": "mountain-haul",
+    "flagTypes": [
+    ],
+    "departedAt": "2026-09-10T14:00:00+00:00",
+    "excursions": [
+    ],
+    "shipmentId": "SHIP-0004",
+    "carrierName": "Mountain State Haulers",
+    "destination": {
+        "lat": 38.4192,
+        "lon": -82.4452,
+        "zip": "25701",
+        "name": "Huntington"
+    },
+    "coverageGaps": [
+        {
+            "id": 1,
+            "seqTo": 871,
+            "state": "lost",
+            "bootId": "seed0004",
+            "seqFrom": 632,
+            "detectedAt": "2026-09-10T16:25:01+00:00",
+            "gapEndTime": "2026-09-10T16:25:00+00:00",
+            "resolvedAt": "2026-09-10T16:40:00+00:00",
+            "gapStartTime": "2026-09-10T15:44:50+00:00"
+        }
+    ],
+    "refrigerated": false,
+    "containerType": "can",
+    "reviewOutcome": "Not Enough Information",
+    "verdictUpdatedAt": "2026-09-10T17:50:00+00:00"
+}

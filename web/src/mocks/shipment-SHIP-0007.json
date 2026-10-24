@@ -1,0 +1,76 @@
+{
+    "brewer": "Tygart Valley Brewhouse",
+    "origin": {
+        "lat": 39.2806,
+        "lon": -80.3445,
+        "zip": "26301",
+        "name": "Clarksburg"
+    },
+    "status": "arrived",
+    "batchId": "TV-2026-121",
+    "profile": {
+        "name": "Keg (standard)",
+        "maxTempC": 29.4,
+        "minTempC": 0,
+        "maxShockG": 10,
+        "profileId": "keg-std",
+        "maxLightLux": null,
+        "allowedMinutesOut": 20
+    },
+    "reviews": [
+        {
+            "id": 4,
+            "notes": "Two impacts above 10 g (pothole, then dropped at unload). Keg valve intact, but the brewer asked for a quality hold.",
+            "outcome": "Concern Found",
+            "reviewer": "qc.demo",
+            "createdAt": "2026-09-25T12:51:00+00:00"
+        }
+    ],
+    "truckId": "TRK-08",
+    "verdict": "Flagged",
+    "beerName": "Valley Kolsch",
+    "arrivedAt": "2026-09-24T16:51:00+00:00",
+    "carrierId": "mountain-haul",
+    "flagTypes": [
+        "shock"
+    ],
+    "departedAt": "2026-09-24T15:00:00+00:00",
+    "excursions": [
+        {
+            "id": 5,
+            "endedAt": "2026-09-24T15:55:00+00:00",
+            "detection": "live",
+            "peakValue": 14.2,
+            "startedAt": "2026-09-24T15:55:00+00:00",
+            "detectedAt": "2026-09-24T15:55:01.564676+00:00",
+            "degreeMinutes": null,
+            "excursionType": "shock",
+            "dataCompletenessPct": 100.0
+        },
+        {
+            "id": 6,
+            "endedAt": "2026-09-24T16:41:00+00:00",
+            "detection": "live",
+            "peakValue": 12.6,
+            "startedAt": "2026-09-24T16:41:00+00:00",
+            "detectedAt": "2026-09-24T16:41:01.241327+00:00",
+            "degreeMinutes": null,
+            "excursionType": "shock",
+            "dataCompletenessPct": 100.0
+        }
+    ],
+    "shipmentId": "SHIP-0007",
+    "carrierName": "Mountain State Haulers",
+    "destination": {
+        "lat": 39.2667,
+        "lon": -81.5615,
+        "zip": "26101",
+        "name": "Parkersburg"
+    },
+    "coverageGaps": [
+    ],
+    "refrigerated": false,
+    "containerType": "keg",
+    "reviewOutcome": "Concern Found",
+    "verdictUpdatedAt": "2026-09-24T16:51:00+00:00"
+}

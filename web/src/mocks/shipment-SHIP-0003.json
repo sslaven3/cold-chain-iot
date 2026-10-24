@@ -1,0 +1,65 @@
+{
+    "brewer": "Allegheny Ridge Beer Co.",
+    "origin": {
+        "lat": 38.9262,
+        "lon": -79.8467,
+        "zip": "26241",
+        "name": "Elkins"
+    },
+    "status": "arrived",
+    "batchId": "AR-2026-003",
+    "profile": {
+        "name": "Glass bottle (standard)",
+        "maxTempC": 29.4,
+        "minTempC": 0,
+        "maxShockG": 4,
+        "profileId": "bottle-std",
+        "maxLightLux": 50,
+        "allowedMinutesOut": 30
+    },
+    "reviews": [
+        {
+            "id": 2,
+            "notes": "Probe dipped about 2 C below freezing. QC sampled 6 bottles from the pallet: no sediment or haze. Released.",
+            "outcome": "No Concern Found",
+            "reviewer": "qc.demo",
+            "createdAt": "2026-01-22T10:15:00+00:00"
+        }
+    ],
+    "truckId": "TRK-02",
+    "verdict": "Flagged",
+    "beerName": "Allegheny Amber",
+    "arrivedAt": "2026-01-21T14:15:00+00:00",
+    "carrierId": "mountain-haul",
+    "flagTypes": [
+        "freeze"
+    ],
+    "departedAt": "2026-01-21T11:00:00+00:00",
+    "excursions": [
+        {
+            "id": 4,
+            "endedAt": "2026-01-21T14:14:50+00:00",
+            "detection": "live",
+            "peakValue": -2.0,
+            "startedAt": "2026-01-21T12:13:50+00:00",
+            "detectedAt": "2026-01-21T12:43:55+00:00",
+            "degreeMinutes": 147.7,
+            "excursionType": "freeze",
+            "dataCompletenessPct": 100.0
+        }
+    ],
+    "shipmentId": "SHIP-0003",
+    "carrierName": "Mountain State Haulers",
+    "destination": {
+        "lat": 39.4562,
+        "lon": -77.9639,
+        "zip": "25401",
+        "name": "Martinsburg"
+    },
+    "coverageGaps": [
+    ],
+    "refrigerated": false,
+    "containerType": "bottle",
+    "reviewOutcome": "No Concern Found",
+    "verdictUpdatedAt": "2026-01-21T14:15:00+00:00"
+}

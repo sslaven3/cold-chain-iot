@@ -1,0 +1,46 @@
+{
+    "brewer": "Kanawha Kettle Brewing",
+    "origin": {
+        "lat": 38.3498,
+        "lon": -81.6326,
+        "zip": "25301",
+        "name": "Charleston"
+    },
+    "status": "arrived",
+    "batchId": "KK-2026-078",
+    "profile": {
+        "name": "Aluminum can (standard)",
+        "maxTempC": 29.4,
+        "minTempC": 0,
+        "maxShockG": 8,
+        "profileId": "can-std",
+        "maxLightLux": null,
+        "allowedMinutesOut": 30
+    },
+    "reviews": [
+    ],
+    "truckId": "TRK-16",
+    "verdict": "Not Flagged",
+    "beerName": "Summer Haze Wheat",
+    "arrivedAt": "2026-07-15T18:45:00+00:00",
+    "carrierId": "mountain-haul",
+    "flagTypes": [
+    ],
+    "departedAt": "2026-07-15T17:00:00+00:00",
+    "excursions": [
+    ],
+    "shipmentId": "SHIP-0010",
+    "carrierName": "Mountain State Haulers",
+    "destination": {
+        "lat": 38.4192,
+        "lon": -82.4452,
+        "zip": "25701",
+        "name": "Huntington"
+    },
+    "coverageGaps": [
+    ],
+    "refrigerated": true,
+    "containerType": "can",
+    "reviewOutcome": null,
+    "verdictUpdatedAt": "2026-07-15T18:45:00+00:00"
+}

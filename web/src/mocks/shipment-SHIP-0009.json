@@ -1,0 +1,46 @@
+{
+    "brewer": "Allegheny Ridge Beer Co.",
+    "origin": {
+        "lat": 37.7782,
+        "lon": -81.1882,
+        "zip": "25801",
+        "name": "Beckley"
+    },
+    "status": "scheduled",
+    "batchId": "AR-2026-019",
+    "profile": {
+        "name": "Glass bottle (standard)",
+        "maxTempC": 29.4,
+        "minTempC": 0,
+        "maxShockG": 4,
+        "profileId": "bottle-std",
+        "maxLightLux": 50,
+        "allowedMinutesOut": 30
+    },
+    "reviews": [
+    ],
+    "truckId": "TRK-14",
+    "verdict": "Pending",
+    "beerName": "Allegheny Amber",
+    "arrivedAt": null,
+    "carrierId": "mountain-haul",
+    "flagTypes": [
+    ],
+    "departedAt": null,
+    "excursions": [
+    ],
+    "shipmentId": "SHIP-0009",
+    "carrierName": "Mountain State Haulers",
+    "destination": {
+        "lat": 37.8018,
+        "lon": -80.4456,
+        "zip": "24901",
+        "name": "Lewisburg"
+    },
+    "coverageGaps": [
+    ],
+    "refrigerated": false,
+    "containerType": "bottle",
+    "reviewOutcome": null,
+    "verdictUpdatedAt": null
+}

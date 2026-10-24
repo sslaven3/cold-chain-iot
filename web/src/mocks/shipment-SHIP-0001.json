@@ -1,0 +1,46 @@
+{
+    "brewer": "Blackwater Brewing Co.",
+    "origin": {
+        "lat": 39.6295,
+        "lon": -79.9559,
+        "zip": "26505",
+        "name": "Morgantown"
+    },
+    "status": "arrived",
+    "batchId": "BW-2026-041",
+    "profile": {
+        "name": "Aluminum can (standard)",
+        "maxTempC": 29.4,
+        "minTempC": 0,
+        "maxShockG": 8,
+        "profileId": "can-std",
+        "maxLightLux": null,
+        "allowedMinutesOut": 30
+    },
+    "reviews": [
+    ],
+    "truckId": "TRK-01",
+    "verdict": "Not Flagged",
+    "beerName": "River Trail Pale Ale",
+    "arrivedAt": "2026-10-06T16:05:00+00:00",
+    "carrierId": "ridge-freight",
+    "flagTypes": [
+    ],
+    "departedAt": "2026-10-06T13:00:00+00:00",
+    "excursions": [
+    ],
+    "shipmentId": "SHIP-0001",
+    "carrierName": "Ridge Freight Co.",
+    "destination": {
+        "lat": 38.3498,
+        "lon": -81.6326,
+        "zip": "25301",
+        "name": "Charleston"
+    },
+    "coverageGaps": [
+    ],
+    "refrigerated": false,
+    "containerType": "can",
+    "reviewOutcome": null,
+    "verdictUpdatedAt": "2026-10-06T16:05:00+00:00"
+}

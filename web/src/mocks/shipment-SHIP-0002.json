@@ -1,0 +1,65 @@
+{
+    "brewer": "Kanawha Kettle Brewing",
+    "origin": {
+        "lat": 38.4192,
+        "lon": -82.4452,
+        "zip": "25701",
+        "name": "Huntington"
+    },
+    "status": "arrived",
+    "batchId": "KK-2026-077",
+    "profile": {
+        "name": "Aluminum can (standard)",
+        "maxTempC": 29.4,
+        "minTempC": 0,
+        "maxShockG": 8,
+        "profileId": "can-std",
+        "maxLightLux": null,
+        "allowedMinutesOut": 30
+    },
+    "reviews": [
+        {
+            "id": 1,
+            "notes": "Cargo held above 29.4 C for over an hour while parked at a lunch stop. Retailer reported flat, off-tasting cans. Raised with the carrier.",
+            "outcome": "Concern Found",
+            "reviewer": "qc.demo",
+            "createdAt": "2026-07-16T14:30:00+00:00"
+        }
+    ],
+    "truckId": "TRK-04",
+    "verdict": "Flagged",
+    "beerName": "Summer Haze Wheat",
+    "arrivedAt": "2026-07-15T18:30:00+00:00",
+    "carrierId": "ridge-freight",
+    "flagTypes": [
+        "heat"
+    ],
+    "departedAt": "2026-07-15T15:00:00+00:00",
+    "excursions": [
+        {
+            "id": 3,
+            "endedAt": "2026-07-15T18:29:50+00:00",
+            "detection": "live",
+            "peakValue": 40.7,
+            "startedAt": "2026-07-15T16:54:00+00:00",
+            "detectedAt": "2026-07-15T17:24:05+00:00",
+            "degreeMinutes": 544.9,
+            "excursionType": "heat",
+            "dataCompletenessPct": 100.0
+        }
+    ],
+    "shipmentId": "SHIP-0002",
+    "carrierName": "Ridge Freight Co.",
+    "destination": {
+        "lat": 37.7782,
+        "lon": -81.1882,
+        "zip": "25801",
+        "name": "Beckley"
+    },
+    "coverageGaps": [
+    ],
+    "refrigerated": false,
+    "containerType": "can",
+    "reviewOutcome": "Concern Found",
+    "verdictUpdatedAt": "2026-07-15T18:30:00+00:00"
+}

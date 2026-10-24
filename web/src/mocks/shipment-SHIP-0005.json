@@ -1,0 +1,69 @@
+{
+    "brewer": "Cheat River Fermentation Works",
+    "origin": {
+        "lat": 39.6295,
+        "lon": -79.9559,
+        "zip": "26505",
+        "name": "Morgantown"
+    },
+    "status": "arrived",
+    "batchId": "CR-2026-052",
+    "profile": {
+        "name": "Aluminum can (standard)",
+        "maxTempC": 29.4,
+        "minTempC": 0,
+        "maxShockG": 8,
+        "profileId": "can-std",
+        "maxLightLux": null,
+        "allowedMinutesOut": 30
+    },
+    "reviews": [
+    ],
+    "truckId": "TRK-07",
+    "verdict": "Flagged",
+    "beerName": "Cheat River IPA",
+    "arrivedAt": "2026-08-04T18:30:00+00:00",
+    "carrierId": "ridge-freight",
+    "flagTypes": [
+        "heat"
+    ],
+    "departedAt": "2026-08-04T14:00:00+00:00",
+    "excursions": [
+        {
+            "id": 2,
+            "endedAt": "2026-08-04T18:29:50+00:00",
+            "detection": "retroactive",
+            "peakValue": 39.7,
+            "startedAt": "2026-08-04T15:44:30+00:00",
+            "detectedAt": "2026-08-04T16:45:22.519498+00:00",
+            "degreeMinutes": 1202.6,
+            "excursionType": "heat",
+            "dataCompletenessPct": 100.0
+        }
+    ],
+    "shipmentId": "SHIP-0005",
+    "carrierName": "Ridge Freight Co.",
+    "destination": {
+        "lat": 38.3498,
+        "lon": -81.6326,
+        "zip": "25301",
+        "name": "Charleston"
+    },
+    "coverageGaps": [
+        {
+            "id": 2,
+            "seqTo": 991,
+            "state": "backfilled",
+            "bootId": "seed0005",
+            "seqFrom": 452,
+            "detectedAt": "2026-08-04T16:45:01+00:00",
+            "gapEndTime": "2026-08-04T16:45:00+00:00",
+            "resolvedAt": "2026-08-04T16:45:30+00:00",
+            "gapStartTime": "2026-08-04T15:14:50+00:00"
+        }
+    ],
+    "refrigerated": false,
+    "containerType": "can",
+    "reviewOutcome": null,
+    "verdictUpdatedAt": "2026-08-04T18:30:00+00:00"
+}

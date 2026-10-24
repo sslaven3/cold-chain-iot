@@ -1,0 +1,1898 @@
+{
+    "to": "2026-09-10T17:50:00+00:00",
+    "from": "2026-09-10T14:00:00+00:00",
+    "bands": [
+        {
+            "end": "2026-09-10T14:05:00+00:00",
+            "start": "2026-09-10T14:00:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 5.4,
+            "cargoMinC": 4.0
+        },
+        {
+            "end": "2026-09-10T14:10:00+00:00",
+            "start": "2026-09-10T14:05:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 6.4,
+            "cargoMinC": 5.3
+        },
+        {
+            "end": "2026-09-10T14:15:00+00:00",
+            "start": "2026-09-10T14:10:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 7.4,
+            "cargoMinC": 6.3
+        },
+        {
+            "end": "2026-09-10T14:20:00+00:00",
+            "start": "2026-09-10T14:15:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 8.3,
+            "cargoMinC": 7.2
+        },
+        {
+            "end": "2026-09-10T14:25:00+00:00",
+            "start": "2026-09-10T14:20:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 9.2,
+            "cargoMinC": 8.1
+        },
+        {
+            "end": "2026-09-10T14:30:00+00:00",
+            "start": "2026-09-10T14:25:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 10.2,
+            "cargoMinC": 9.0
+        },
+        {
+            "end": "2026-09-10T14:35:00+00:00",
+            "start": "2026-09-10T14:30:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 11.0,
+            "cargoMinC": 9.7
+        },
+        {
+            "end": "2026-09-10T14:40:00+00:00",
+            "start": "2026-09-10T14:35:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 11.8,
+            "cargoMinC": 10.5
+        },
+        {
+            "end": "2026-09-10T14:45:00+00:00",
+            "start": "2026-09-10T14:40:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 12.5,
+            "cargoMinC": 11.2
+        },
+        {
+            "end": "2026-09-10T14:50:00+00:00",
+            "start": "2026-09-10T14:45:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 13.1,
+            "cargoMinC": 11.9
+        },
+        {
+            "end": "2026-09-10T14:55:00+00:00",
+            "start": "2026-09-10T14:50:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 13.8,
+            "cargoMinC": 12.5
+        },
+        {
+            "end": "2026-09-10T15:00:00+00:00",
+            "start": "2026-09-10T14:55:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 14.5,
+            "cargoMinC": 13.2
+        },
+        {
+            "end": "2026-09-10T15:05:00+00:00",
+            "start": "2026-09-10T15:00:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 15.1,
+            "cargoMinC": 13.8
+        },
+        {
+            "end": "2026-09-10T15:10:00+00:00",
+            "start": "2026-09-10T15:05:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 15.6,
+            "cargoMinC": 14.4
+        },
+        {
+            "end": "2026-09-10T15:15:00+00:00",
+            "start": "2026-09-10T15:10:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 16.2,
+            "cargoMinC": 14.8
+        },
+        {
+            "end": "2026-09-10T15:20:00+00:00",
+            "start": "2026-09-10T15:15:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 16.7,
+            "cargoMinC": 15.4
+        },
+        {
+            "end": "2026-09-10T15:25:00+00:00",
+            "start": "2026-09-10T15:20:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 17.1,
+            "cargoMinC": 15.8
+        },
+        {
+            "end": "2026-09-10T15:30:00+00:00",
+            "start": "2026-09-10T15:25:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 17.6,
+            "cargoMinC": 16.3
+        },
+        {
+            "end": "2026-09-10T15:35:00+00:00",
+            "start": "2026-09-10T15:30:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 18.1,
+            "cargoMinC": 16.8
+        },
+        {
+            "end": "2026-09-10T15:40:00+00:00",
+            "start": "2026-09-10T15:35:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 18.4,
+            "cargoMinC": 17.2
+        },
+        {
+            "end": "2026-09-10T15:45:00+00:00",
+            "start": "2026-09-10T15:40:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 18.8,
+            "cargoMinC": 17.6
+        },
+        {
+            "end": "2026-09-10T15:50:00+00:00",
+            "start": "2026-09-10T15:45:00+00:00",
+            "state": "no_data",
+            "readings": 0,
+            "cargoMaxC": null,
+            "cargoMinC": null
+        },
+        {
+            "end": "2026-09-10T15:55:00+00:00",
+            "start": "2026-09-10T15:50:00+00:00",
+            "state": "no_data",
+            "readings": 0,
+            "cargoMaxC": null,
+            "cargoMinC": null
+        },
+        {
+            "end": "2026-09-10T16:00:00+00:00",
+            "start": "2026-09-10T15:55:00+00:00",
+            "state": "no_data",
+            "readings": 0,
+            "cargoMaxC": null,
+            "cargoMinC": null
+        },
+        {
+            "end": "2026-09-10T16:05:00+00:00",
+            "start": "2026-09-10T16:00:00+00:00",
+            "state": "no_data",
+            "readings": 0,
+            "cargoMaxC": null,
+            "cargoMinC": null
+        },
+        {
+            "end": "2026-09-10T16:10:00+00:00",
+            "start": "2026-09-10T16:05:00+00:00",
+            "state": "no_data",
+            "readings": 0,
+            "cargoMaxC": null,
+            "cargoMinC": null
+        },
+        {
+            "end": "2026-09-10T16:15:00+00:00",
+            "start": "2026-09-10T16:10:00+00:00",
+            "state": "no_data",
+            "readings": 0,
+            "cargoMaxC": null,
+            "cargoMinC": null
+        },
+        {
+            "end": "2026-09-10T16:20:00+00:00",
+            "start": "2026-09-10T16:15:00+00:00",
+            "state": "no_data",
+            "readings": 0,
+            "cargoMaxC": null,
+            "cargoMinC": null
+        },
+        {
+            "end": "2026-09-10T16:25:00+00:00",
+            "start": "2026-09-10T16:20:00+00:00",
+            "state": "no_data",
+            "readings": 0,
+            "cargoMaxC": null,
+            "cargoMinC": null
+        },
+        {
+            "end": "2026-09-10T16:30:00+00:00",
+            "start": "2026-09-10T16:25:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 21.8,
+            "cargoMinC": 20.9
+        },
+        {
+            "end": "2026-09-10T16:35:00+00:00",
+            "start": "2026-09-10T16:30:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 22.1,
+            "cargoMinC": 21.1
+        },
+        {
+            "end": "2026-09-10T16:40:00+00:00",
+            "start": "2026-09-10T16:35:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 22.3,
+            "cargoMinC": 21.4
+        },
+        {
+            "end": "2026-09-10T16:45:00+00:00",
+            "start": "2026-09-10T16:40:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 22.5,
+            "cargoMinC": 21.6
+        },
+        {
+            "end": "2026-09-10T16:50:00+00:00",
+            "start": "2026-09-10T16:45:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 22.7,
+            "cargoMinC": 21.8
+        },
+        {
+            "end": "2026-09-10T16:55:00+00:00",
+            "start": "2026-09-10T16:50:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 22.9,
+            "cargoMinC": 22.1
+        },
+        {
+            "end": "2026-09-10T17:00:00+00:00",
+            "start": "2026-09-10T16:55:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 23.1,
+            "cargoMinC": 22.3
+        },
+        {
+            "end": "2026-09-10T17:05:00+00:00",
+            "start": "2026-09-10T17:00:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 23.3,
+            "cargoMinC": 22.5
+        },
+        {
+            "end": "2026-09-10T17:10:00+00:00",
+            "start": "2026-09-10T17:05:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 23.5,
+            "cargoMinC": 22.7
+        },
+        {
+            "end": "2026-09-10T17:15:00+00:00",
+            "start": "2026-09-10T17:10:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 23.7,
+            "cargoMinC": 22.9
+        },
+        {
+            "end": "2026-09-10T17:20:00+00:00",
+            "start": "2026-09-10T17:15:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 23.8,
+            "cargoMinC": 23.1
+        },
+        {
+            "end": "2026-09-10T17:25:00+00:00",
+            "start": "2026-09-10T17:20:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 23.9,
+            "cargoMinC": 23.3
+        },
+        {
+            "end": "2026-09-10T17:30:00+00:00",
+            "start": "2026-09-10T17:25:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 24.1,
+            "cargoMinC": 23.4
+        },
+        {
+            "end": "2026-09-10T17:35:00+00:00",
+            "start": "2026-09-10T17:30:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 24.3,
+            "cargoMinC": 23.6
+        },
+        {
+            "end": "2026-09-10T17:40:00+00:00",
+            "start": "2026-09-10T17:35:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 25.8,
+            "cargoMinC": 23.8
+        },
+        {
+            "end": "2026-09-10T17:45:00+00:00",
+            "start": "2026-09-10T17:40:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 26.9,
+            "cargoMinC": 25.5
+        },
+        {
+            "end": "2026-09-10T17:50:00+00:00",
+            "start": "2026-09-10T17:45:00+00:00",
+            "state": "safe",
+            "readings": 30,
+            "cargoMaxC": 27.7,
+            "cargoMinC": 26.5
+        }
+    ],
+    "series": [
+        {
+            "t": "2026-09-10T14:00:00+00:00",
+            "ambientC": 20.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 4.5,
+            "cargoMinC": 4.0
+        },
+        {
+            "t": "2026-09-10T14:01:00+00:00",
+            "ambientC": 20.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 4.8,
+            "cargoMinC": 4.3
+        },
+        {
+            "t": "2026-09-10T14:02:00+00:00",
+            "ambientC": 20.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 5.0,
+            "cargoMinC": 4.5
+        },
+        {
+            "t": "2026-09-10T14:03:00+00:00",
+            "ambientC": 19.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 5.2,
+            "cargoMinC": 4.8
+        },
+        {
+            "t": "2026-09-10T14:04:00+00:00",
+            "ambientC": 19.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 5.4,
+            "cargoMinC": 5.0
+        },
+        {
+            "t": "2026-09-10T14:05:00+00:00",
+            "ambientC": 20.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 5.5,
+            "cargoMinC": 5.3
+        },
+        {
+            "t": "2026-09-10T14:06:00+00:00",
+            "ambientC": 20.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 5.7,
+            "cargoMinC": 5.4
+        },
+        {
+            "t": "2026-09-10T14:07:00+00:00",
+            "ambientC": 19.8,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 6.0,
+            "cargoMinC": 5.7
+        },
+        {
+            "t": "2026-09-10T14:08:00+00:00",
+            "ambientC": 20.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 6.2,
+            "cargoMinC": 5.8
+        },
+        {
+            "t": "2026-09-10T14:09:00+00:00",
+            "ambientC": 20.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 6.4,
+            "cargoMinC": 6.0
+        },
+        {
+            "t": "2026-09-10T14:10:00+00:00",
+            "ambientC": 20.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 6.5,
+            "cargoMinC": 6.3
+        },
+        {
+            "t": "2026-09-10T14:11:00+00:00",
+            "ambientC": 20.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 6.7,
+            "cargoMinC": 6.5
+        },
+        {
+            "t": "2026-09-10T14:12:00+00:00",
+            "ambientC": 20.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 7.0,
+            "cargoMinC": 6.7
+        },
+        {
+            "t": "2026-09-10T14:13:00+00:00",
+            "ambientC": 20.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 7.2,
+            "cargoMinC": 7.0
+        },
+        {
+            "t": "2026-09-10T14:14:00+00:00",
+            "ambientC": 20.2,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 7.4,
+            "cargoMinC": 7.0
+        },
+        {
+            "t": "2026-09-10T14:15:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 7.6,
+            "cargoMinC": 7.2
+        },
+        {
+            "t": "2026-09-10T14:16:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 7.8,
+            "cargoMinC": 7.5
+        },
+        {
+            "t": "2026-09-10T14:17:00+00:00",
+            "ambientC": 22.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 7.9,
+            "cargoMinC": 7.7
+        },
+        {
+            "t": "2026-09-10T14:18:00+00:00",
+            "ambientC": 22.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 8.1,
+            "cargoMinC": 7.8
+        },
+        {
+            "t": "2026-09-10T14:19:00+00:00",
+            "ambientC": 22.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 8.3,
+            "cargoMinC": 7.9
+        },
+        {
+            "t": "2026-09-10T14:20:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 8.5,
+            "cargoMinC": 8.1
+        },
+        {
+            "t": "2026-09-10T14:21:00+00:00",
+            "ambientC": 23.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 8.7,
+            "cargoMinC": 8.3
+        },
+        {
+            "t": "2026-09-10T14:22:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 8.9,
+            "cargoMinC": 8.4
+        },
+        {
+            "t": "2026-09-10T14:23:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 9.1,
+            "cargoMinC": 8.6
+        },
+        {
+            "t": "2026-09-10T14:24:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 9.2,
+            "cargoMinC": 8.8
+        },
+        {
+            "t": "2026-09-10T14:25:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 9.5,
+            "cargoMinC": 9.0
+        },
+        {
+            "t": "2026-09-10T14:26:00+00:00",
+            "ambientC": 23.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 9.6,
+            "cargoMinC": 9.2
+        },
+        {
+            "t": "2026-09-10T14:27:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 9.8,
+            "cargoMinC": 9.2
+        },
+        {
+            "t": "2026-09-10T14:28:00+00:00",
+            "ambientC": 23.2,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 10.0,
+            "cargoMinC": 9.4
+        },
+        {
+            "t": "2026-09-10T14:29:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 10.2,
+            "cargoMinC": 9.6
+        },
+        {
+            "t": "2026-09-10T14:30:00+00:00",
+            "ambientC": 22.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 10.3,
+            "cargoMinC": 9.7
+        },
+        {
+            "t": "2026-09-10T14:31:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 10.5,
+            "cargoMinC": 9.9
+        },
+        {
+            "t": "2026-09-10T14:32:00+00:00",
+            "ambientC": 22.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 10.7,
+            "cargoMinC": 10.1
+        },
+        {
+            "t": "2026-09-10T14:33:00+00:00",
+            "ambientC": 22.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 10.9,
+            "cargoMinC": 10.2
+        },
+        {
+            "t": "2026-09-10T14:34:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 11.0,
+            "cargoMinC": 10.3
+        },
+        {
+            "t": "2026-09-10T14:35:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 11.2,
+            "cargoMinC": 10.5
+        },
+        {
+            "t": "2026-09-10T14:36:00+00:00",
+            "ambientC": 23.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 11.3,
+            "cargoMinC": 10.6
+        },
+        {
+            "t": "2026-09-10T14:37:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 11.5,
+            "cargoMinC": 10.8
+        },
+        {
+            "t": "2026-09-10T14:38:00+00:00",
+            "ambientC": 22.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 11.6,
+            "cargoMinC": 11.0
+        },
+        {
+            "t": "2026-09-10T14:39:00+00:00",
+            "ambientC": 23.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 11.8,
+            "cargoMinC": 11.1
+        },
+        {
+            "t": "2026-09-10T14:40:00+00:00",
+            "ambientC": 23.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 11.9,
+            "cargoMinC": 11.2
+        },
+        {
+            "t": "2026-09-10T14:41:00+00:00",
+            "ambientC": 22.8,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 12.1,
+            "cargoMinC": 11.4
+        },
+        {
+            "t": "2026-09-10T14:42:00+00:00",
+            "ambientC": 22.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 12.2,
+            "cargoMinC": 11.5
+        },
+        {
+            "t": "2026-09-10T14:43:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 12.4,
+            "cargoMinC": 11.6
+        },
+        {
+            "t": "2026-09-10T14:44:00+00:00",
+            "ambientC": 22.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 12.5,
+            "cargoMinC": 11.8
+        },
+        {
+            "t": "2026-09-10T14:45:00+00:00",
+            "ambientC": 22.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 12.7,
+            "cargoMinC": 11.9
+        },
+        {
+            "t": "2026-09-10T14:46:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 12.8,
+            "cargoMinC": 12.1
+        },
+        {
+            "t": "2026-09-10T14:47:00+00:00",
+            "ambientC": 22.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 13.0,
+            "cargoMinC": 12.2
+        },
+        {
+            "t": "2026-09-10T14:48:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 13.0,
+            "cargoMinC": 12.3
+        },
+        {
+            "t": "2026-09-10T14:49:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 13.1,
+            "cargoMinC": 12.4
+        },
+        {
+            "t": "2026-09-10T14:50:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 13.3,
+            "cargoMinC": 12.5
+        },
+        {
+            "t": "2026-09-10T14:51:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 13.4,
+            "cargoMinC": 12.7
+        },
+        {
+            "t": "2026-09-10T14:52:00+00:00",
+            "ambientC": 23.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 13.7,
+            "cargoMinC": 12.9
+        },
+        {
+            "t": "2026-09-10T14:53:00+00:00",
+            "ambientC": 23.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 13.7,
+            "cargoMinC": 12.9
+        },
+        {
+            "t": "2026-09-10T14:54:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 13.8,
+            "cargoMinC": 13.1
+        },
+        {
+            "t": "2026-09-10T14:55:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 14.0,
+            "cargoMinC": 13.2
+        },
+        {
+            "t": "2026-09-10T14:56:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 14.1,
+            "cargoMinC": 13.4
+        },
+        {
+            "t": "2026-09-10T14:57:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 14.2,
+            "cargoMinC": 13.4
+        },
+        {
+            "t": "2026-09-10T14:58:00+00:00",
+            "ambientC": 23.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 14.4,
+            "cargoMinC": 13.5
+        },
+        {
+            "t": "2026-09-10T14:59:00+00:00",
+            "ambientC": 23.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 14.5,
+            "cargoMinC": 13.6
+        },
+        {
+            "t": "2026-09-10T15:00:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 14.7,
+            "cargoMinC": 13.8
+        },
+        {
+            "t": "2026-09-10T15:01:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 14.7,
+            "cargoMinC": 13.9
+        },
+        {
+            "t": "2026-09-10T15:02:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 14.9,
+            "cargoMinC": 14.0
+        },
+        {
+            "t": "2026-09-10T15:03:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 14.9,
+            "cargoMinC": 14.1
+        },
+        {
+            "t": "2026-09-10T15:04:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 15.1,
+            "cargoMinC": 14.2
+        },
+        {
+            "t": "2026-09-10T15:05:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 15.2,
+            "cargoMinC": 14.4
+        },
+        {
+            "t": "2026-09-10T15:06:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 15.3,
+            "cargoMinC": 14.5
+        },
+        {
+            "t": "2026-09-10T15:07:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 15.4,
+            "cargoMinC": 14.5
+        },
+        {
+            "t": "2026-09-10T15:08:00+00:00",
+            "ambientC": 22.8,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 15.6,
+            "cargoMinC": 14.7
+        },
+        {
+            "t": "2026-09-10T15:09:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 15.6,
+            "cargoMinC": 14.8
+        },
+        {
+            "t": "2026-09-10T15:10:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 15.8,
+            "cargoMinC": 14.8
+        },
+        {
+            "t": "2026-09-10T15:11:00+00:00",
+            "ambientC": 23.2,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 15.9,
+            "cargoMinC": 15.0
+        },
+        {
+            "t": "2026-09-10T15:12:00+00:00",
+            "ambientC": 22.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 15.9,
+            "cargoMinC": 15.0
+        },
+        {
+            "t": "2026-09-10T15:13:00+00:00",
+            "ambientC": 22.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 16.0,
+            "cargoMinC": 15.1
+        },
+        {
+            "t": "2026-09-10T15:14:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 16.2,
+            "cargoMinC": 15.3
+        },
+        {
+            "t": "2026-09-10T15:15:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 16.3,
+            "cargoMinC": 15.4
+        },
+        {
+            "t": "2026-09-10T15:16:00+00:00",
+            "ambientC": 23.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 16.4,
+            "cargoMinC": 15.5
+        },
+        {
+            "t": "2026-09-10T15:17:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 16.5,
+            "cargoMinC": 15.6
+        },
+        {
+            "t": "2026-09-10T15:18:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 16.5,
+            "cargoMinC": 15.7
+        },
+        {
+            "t": "2026-09-10T15:19:00+00:00",
+            "ambientC": 23.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 16.7,
+            "cargoMinC": 15.7
+        },
+        {
+            "t": "2026-09-10T15:20:00+00:00",
+            "ambientC": 22.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 16.7,
+            "cargoMinC": 15.8
+        },
+        {
+            "t": "2026-09-10T15:21:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 16.9,
+            "cargoMinC": 16.0
+        },
+        {
+            "t": "2026-09-10T15:22:00+00:00",
+            "ambientC": 23.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 17.0,
+            "cargoMinC": 16.1
+        },
+        {
+            "t": "2026-09-10T15:23:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 17.1,
+            "cargoMinC": 16.2
+        },
+        {
+            "t": "2026-09-10T15:24:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 17.1,
+            "cargoMinC": 16.2
+        },
+        {
+            "t": "2026-09-10T15:25:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 17.3,
+            "cargoMinC": 16.3
+        },
+        {
+            "t": "2026-09-10T15:26:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 17.4,
+            "cargoMinC": 16.5
+        },
+        {
+            "t": "2026-09-10T15:27:00+00:00",
+            "ambientC": 23.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 17.4,
+            "cargoMinC": 16.6
+        },
+        {
+            "t": "2026-09-10T15:28:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 17.5,
+            "cargoMinC": 16.7
+        },
+        {
+            "t": "2026-09-10T15:29:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 17.6,
+            "cargoMinC": 16.7
+        },
+        {
+            "t": "2026-09-10T15:30:00+00:00",
+            "ambientC": 23.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 17.7,
+            "cargoMinC": 16.8
+        },
+        {
+            "t": "2026-09-10T15:31:00+00:00",
+            "ambientC": 22.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 17.7,
+            "cargoMinC": 16.8
+        },
+        {
+            "t": "2026-09-10T15:32:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 17.9,
+            "cargoMinC": 16.9
+        },
+        {
+            "t": "2026-09-10T15:33:00+00:00",
+            "ambientC": 22.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 17.9,
+            "cargoMinC": 17.1
+        },
+        {
+            "t": "2026-09-10T15:34:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 18.1,
+            "cargoMinC": 17.2
+        },
+        {
+            "t": "2026-09-10T15:35:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 18.1,
+            "cargoMinC": 17.2
+        },
+        {
+            "t": "2026-09-10T15:36:00+00:00",
+            "ambientC": 22.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 18.2,
+            "cargoMinC": 17.3
+        },
+        {
+            "t": "2026-09-10T15:37:00+00:00",
+            "ambientC": 22.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 18.2,
+            "cargoMinC": 17.3
+        },
+        {
+            "t": "2026-09-10T15:38:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 18.4,
+            "cargoMinC": 17.4
+        },
+        {
+            "t": "2026-09-10T15:39:00+00:00",
+            "ambientC": 23.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 18.3,
+            "cargoMinC": 17.5
+        },
+        {
+            "t": "2026-09-10T15:40:00+00:00",
+            "ambientC": 22.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 18.5,
+            "cargoMinC": 17.6
+        },
+        {
+            "t": "2026-09-10T15:41:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 18.6,
+            "cargoMinC": 17.7
+        },
+        {
+            "t": "2026-09-10T15:42:00+00:00",
+            "ambientC": 23.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 18.7,
+            "cargoMinC": 17.7
+        },
+        {
+            "t": "2026-09-10T15:43:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 18.8,
+            "cargoMinC": 17.9
+        },
+        {
+            "t": "2026-09-10T15:44:00+00:00",
+            "ambientC": 23.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 18.8,
+            "cargoMinC": 18.0
+        },
+        {
+            "t": "2026-09-10T16:25:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 21.6,
+            "cargoMinC": 20.9
+        },
+        {
+            "t": "2026-09-10T16:26:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 21.7,
+            "cargoMinC": 20.9
+        },
+        {
+            "t": "2026-09-10T16:27:00+00:00",
+            "ambientC": 23.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 21.8,
+            "cargoMinC": 20.9
+        },
+        {
+            "t": "2026-09-10T16:28:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 21.8,
+            "cargoMinC": 21.0
+        },
+        {
+            "t": "2026-09-10T16:29:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 21.8,
+            "cargoMinC": 21.1
+        },
+        {
+            "t": "2026-09-10T16:30:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 21.8,
+            "cargoMinC": 21.1
+        },
+        {
+            "t": "2026-09-10T16:31:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.0,
+            "cargoMinC": 21.1
+        },
+        {
+            "t": "2026-09-10T16:32:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.0,
+            "cargoMinC": 21.2
+        },
+        {
+            "t": "2026-09-10T16:33:00+00:00",
+            "ambientC": 23.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.0,
+            "cargoMinC": 21.2
+        },
+        {
+            "t": "2026-09-10T16:34:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.1,
+            "cargoMinC": 21.3
+        },
+        {
+            "t": "2026-09-10T16:35:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.1,
+            "cargoMinC": 21.4
+        },
+        {
+            "t": "2026-09-10T16:36:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.1,
+            "cargoMinC": 21.4
+        },
+        {
+            "t": "2026-09-10T16:37:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.2,
+            "cargoMinC": 21.4
+        },
+        {
+            "t": "2026-09-10T16:38:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.2,
+            "cargoMinC": 21.5
+        },
+        {
+            "t": "2026-09-10T16:39:00+00:00",
+            "ambientC": 23.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.3,
+            "cargoMinC": 21.6
+        },
+        {
+            "t": "2026-09-10T16:40:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.4,
+            "cargoMinC": 21.6
+        },
+        {
+            "t": "2026-09-10T16:41:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.4,
+            "cargoMinC": 21.6
+        },
+        {
+            "t": "2026-09-10T16:42:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.4,
+            "cargoMinC": 21.7
+        },
+        {
+            "t": "2026-09-10T16:43:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.5,
+            "cargoMinC": 21.7
+        },
+        {
+            "t": "2026-09-10T16:44:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.5,
+            "cargoMinC": 21.8
+        },
+        {
+            "t": "2026-09-10T16:45:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.6,
+            "cargoMinC": 21.8
+        },
+        {
+            "t": "2026-09-10T16:46:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.6,
+            "cargoMinC": 21.9
+        },
+        {
+            "t": "2026-09-10T16:47:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.7,
+            "cargoMinC": 22.0
+        },
+        {
+            "t": "2026-09-10T16:48:00+00:00",
+            "ambientC": 23.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.7,
+            "cargoMinC": 22.0
+        },
+        {
+            "t": "2026-09-10T16:49:00+00:00",
+            "ambientC": 23.8,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.7,
+            "cargoMinC": 22.1
+        },
+        {
+            "t": "2026-09-10T16:50:00+00:00",
+            "ambientC": 23.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.8,
+            "cargoMinC": 22.1
+        },
+        {
+            "t": "2026-09-10T16:51:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.9,
+            "cargoMinC": 22.2
+        },
+        {
+            "t": "2026-09-10T16:52:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.9,
+            "cargoMinC": 22.2
+        },
+        {
+            "t": "2026-09-10T16:53:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.9,
+            "cargoMinC": 22.2
+        },
+        {
+            "t": "2026-09-10T16:54:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 22.9,
+            "cargoMinC": 22.3
+        },
+        {
+            "t": "2026-09-10T16:55:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.0,
+            "cargoMinC": 22.3
+        },
+        {
+            "t": "2026-09-10T16:56:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.1,
+            "cargoMinC": 22.4
+        },
+        {
+            "t": "2026-09-10T16:57:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.1,
+            "cargoMinC": 22.4
+        },
+        {
+            "t": "2026-09-10T16:58:00+00:00",
+            "ambientC": 23.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.1,
+            "cargoMinC": 22.4
+        },
+        {
+            "t": "2026-09-10T16:59:00+00:00",
+            "ambientC": 23.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.1,
+            "cargoMinC": 22.5
+        },
+        {
+            "t": "2026-09-10T17:00:00+00:00",
+            "ambientC": 23.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.2,
+            "cargoMinC": 22.5
+        },
+        {
+            "t": "2026-09-10T17:01:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.2,
+            "cargoMinC": 22.5
+        },
+        {
+            "t": "2026-09-10T17:02:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.2,
+            "cargoMinC": 22.5
+        },
+        {
+            "t": "2026-09-10T17:03:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.3,
+            "cargoMinC": 22.6
+        },
+        {
+            "t": "2026-09-10T17:04:00+00:00",
+            "ambientC": 23.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.3,
+            "cargoMinC": 22.6
+        },
+        {
+            "t": "2026-09-10T17:05:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.4,
+            "cargoMinC": 22.7
+        },
+        {
+            "t": "2026-09-10T17:06:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.4,
+            "cargoMinC": 22.7
+        },
+        {
+            "t": "2026-09-10T17:07:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.5,
+            "cargoMinC": 22.8
+        },
+        {
+            "t": "2026-09-10T17:08:00+00:00",
+            "ambientC": 23.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.5,
+            "cargoMinC": 22.8
+        },
+        {
+            "t": "2026-09-10T17:09:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.5,
+            "cargoMinC": 22.8
+        },
+        {
+            "t": "2026-09-10T17:10:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.5,
+            "cargoMinC": 22.9
+        },
+        {
+            "t": "2026-09-10T17:11:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.6,
+            "cargoMinC": 22.9
+        },
+        {
+            "t": "2026-09-10T17:12:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.6,
+            "cargoMinC": 23.0
+        },
+        {
+            "t": "2026-09-10T17:13:00+00:00",
+            "ambientC": 23.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.6,
+            "cargoMinC": 23.0
+        },
+        {
+            "t": "2026-09-10T17:14:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.7,
+            "cargoMinC": 23.0
+        },
+        {
+            "t": "2026-09-10T17:15:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.7,
+            "cargoMinC": 23.1
+        },
+        {
+            "t": "2026-09-10T17:16:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.6,
+            "cargoMinC": 23.1
+        },
+        {
+            "t": "2026-09-10T17:17:00+00:00",
+            "ambientC": 23.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.8,
+            "cargoMinC": 23.1
+        },
+        {
+            "t": "2026-09-10T17:18:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.8,
+            "cargoMinC": 23.2
+        },
+        {
+            "t": "2026-09-10T17:19:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.8,
+            "cargoMinC": 23.2
+        },
+        {
+            "t": "2026-09-10T17:20:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.9,
+            "cargoMinC": 23.3
+        },
+        {
+            "t": "2026-09-10T17:21:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.9,
+            "cargoMinC": 23.3
+        },
+        {
+            "t": "2026-09-10T17:22:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.9,
+            "cargoMinC": 23.3
+        },
+        {
+            "t": "2026-09-10T17:23:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.9,
+            "cargoMinC": 23.3
+        },
+        {
+            "t": "2026-09-10T17:24:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 23.9,
+            "cargoMinC": 23.4
+        },
+        {
+            "t": "2026-09-10T17:25:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 24.0,
+            "cargoMinC": 23.4
+        },
+        {
+            "t": "2026-09-10T17:26:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 24.0,
+            "cargoMinC": 23.4
+        },
+        {
+            "t": "2026-09-10T17:27:00+00:00",
+            "ambientC": 23.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 24.0,
+            "cargoMinC": 23.5
+        },
+        {
+            "t": "2026-09-10T17:28:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 24.1,
+            "cargoMinC": 23.5
+        },
+        {
+            "t": "2026-09-10T17:29:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 24.1,
+            "cargoMinC": 23.5
+        },
+        {
+            "t": "2026-09-10T17:30:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 24.1,
+            "cargoMinC": 23.6
+        },
+        {
+            "t": "2026-09-10T17:31:00+00:00",
+            "ambientC": 24.2,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 24.2,
+            "cargoMinC": 23.6
+        },
+        {
+            "t": "2026-09-10T17:32:00+00:00",
+            "ambientC": 23.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 24.2,
+            "cargoMinC": 23.7
+        },
+        {
+            "t": "2026-09-10T17:33:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 24.2,
+            "cargoMinC": 23.7
+        },
+        {
+            "t": "2026-09-10T17:34:00+00:00",
+            "ambientC": 23.9,
+            "buffered": false,
+            "doorOpen": false,
+            "cargoMaxC": 24.3,
+            "cargoMinC": 23.7
+        },
+        {
+            "t": "2026-09-10T17:35:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": true,
+            "cargoMaxC": 24.5,
+            "cargoMinC": 23.8
+        },
+        {
+            "t": "2026-09-10T17:36:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": true,
+            "cargoMaxC": 24.9,
+            "cargoMinC": 24.2
+        },
+        {
+            "t": "2026-09-10T17:37:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": true,
+            "cargoMaxC": 25.2,
+            "cargoMinC": 24.6
+        },
+        {
+            "t": "2026-09-10T17:38:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": true,
+            "cargoMaxC": 25.5,
+            "cargoMinC": 24.8
+        },
+        {
+            "t": "2026-09-10T17:39:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": true,
+            "cargoMaxC": 25.8,
+            "cargoMinC": 25.1
+        },
+        {
+            "t": "2026-09-10T17:40:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": true,
+            "cargoMaxC": 26.0,
+            "cargoMinC": 25.5
+        },
+        {
+            "t": "2026-09-10T17:41:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": true,
+            "cargoMaxC": 26.2,
+            "cargoMinC": 25.8
+        },
+        {
+            "t": "2026-09-10T17:42:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": true,
+            "cargoMaxC": 26.5,
+            "cargoMinC": 25.9
+        },
+        {
+            "t": "2026-09-10T17:43:00+00:00",
+            "ambientC": 23.9,
+            "buffered": false,
+            "doorOpen": true,
+            "cargoMaxC": 26.8,
+            "cargoMinC": 26.2
+        },
+        {
+            "t": "2026-09-10T17:44:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": true,
+            "cargoMaxC": 26.9,
+            "cargoMinC": 26.4
+        },
+        {
+            "t": "2026-09-10T17:45:00+00:00",
+            "ambientC": 23.9,
+            "buffered": false,
+            "doorOpen": true,
+            "cargoMaxC": 27.1,
+            "cargoMinC": 26.5
+        },
+        {
+            "t": "2026-09-10T17:46:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": true,
+            "cargoMaxC": 27.3,
+            "cargoMinC": 26.7
+        },
+        {
+            "t": "2026-09-10T17:47:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": true,
+            "cargoMaxC": 27.4,
+            "cargoMinC": 27.0
+        },
+        {
+            "t": "2026-09-10T17:48:00+00:00",
+            "ambientC": 24.1,
+            "buffered": false,
+            "doorOpen": true,
+            "cargoMaxC": 27.6,
+            "cargoMinC": 27.2
+        },
+        {
+            "t": "2026-09-10T17:49:00+00:00",
+            "ambientC": 24.0,
+            "buffered": false,
+            "doorOpen": true,
+            "cargoMaxC": 27.7,
+            "cargoMinC": 27.3
+        }
+    ],
+    "shipmentId": "SHIP-0004",
+    "bucketMinutes": 5
+}

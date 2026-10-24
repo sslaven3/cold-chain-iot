@@ -8,7 +8,7 @@ sides review.
 |---|---|---|---|
 | SQL schema | [`../db/migrations/`](../db/migrations/) | `migrate` container | ingest, processor, API, eval harness, Grafana |
 | MQTT payloads | `*.schema.json` here | `truck-sim` (and the optional ESP32) | `cargo-ingest` |
-| REST API | `openapi/openapi.json` (generated) | `Cargo.Api` via Swashbuckle | `web/`, eval harness |
+| REST API | `openapi/openapi.json` (generated); until then the draft in [`api-draft.md`](api-draft.md) | `Cargo.Api` via Swashbuckle | `web/`, eval harness |
 
 `examples/` holds one valid payload per schema. Tests on **both** sides load them, so a
 schema change that breaks either side fails CI.
