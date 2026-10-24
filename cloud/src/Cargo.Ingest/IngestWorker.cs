@@ -1,6 +1,12 @@
+using System.Text.Json;
+using System.Xml.Linq;
+using Cargo.Data.Models;
+using Cargo.Data.Telemetry;
+using Humanizer;
 using Microsoft.Extensions.Options;
 using MQTTnet;
 using MQTTnet.Formatter;
+using Npgsql.Replication;
 
 namespace Cargo.Ingest;
 
@@ -25,22 +31,7 @@ public sealed class IngestWorker(
     IOptions<IngestOptions> ingest) : BackgroundService
 {
 
-    MqttClientFactory mqttFactory = new MqttClientFactory();
-
-    private async void Initialize()
-    {
-        //var mqttClient = mqttFactory.CreateMqttClient();
-
-        using var mqttClient = mqttFactory.CreateMqttClient();
-        var mqttClientOptions = new MqttClientOptionsBuilder().WithTcpServer("broker.hivemq.com").WithProtocolVersion(MqttProtocolVersion.V500).Build();
-
-        // In MQTTv5 the response contains much more information.
-        var response = await mqttClient.ConnectAsync(mqttClientOptions, CancellationToken.None);
-
-        Console.WriteLine("The MQTT client is connected.");
-
-        Console.WriteLine(response.ToString());
-    }
+    private int lifespan = 25;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -49,7 +40,93 @@ public sealed class IngestWorker(
             mqtt.Value.Host, mqtt.Value.Port, mqtt.Value.SharedSubscription,
             ingest.Value.BatchSize, ingest.Value.FlushIntervalMs);
 
-        logger.LogWarning("cargo-ingest is a skeleton: MQTT subscription not implemented yet.");
-        await Task.Delay(Timeout.Infinite, stoppingToken).ContinueWith(_ => { });
+        MqttClientFactory mqttFactory = new MqttClientFactory();
+        using IMqttClient mqttClient = mqttFactory.CreateMqttClient();
+        MqttClientOptions mqttClientOptions = new MqttClientOptionsBuilder()
+            .WithProtocolVersion(MqttProtocolVersion.V500)
+            .WithTcpServer(mqtt.Value.Host, mqtt.Value.Port)
+            .WithClientId(mqtt.Value.ClientId)
+            .WithCredentials(mqtt.Value.Username, mqtt.Value.Password)
+            .WithCleanStart(false)
+            .WithSessionExpiryInterval(mqtt.Value.SessionExpirySeconds)
+            .Build();
+
+        mqttClient.ApplicationMessageReceivedAsync += ProcessMessage;
+
+        logger.LogInformation("MQTT username: {Username}, password configured: {HasPassword}",
+                mqtt.Value.Username,
+                !string.IsNullOrEmpty(mqtt.Value.Password));
+
+        try
+        {
+            await EstablishConnection(mqttClient, mqttClientOptions, stoppingToken);
+
+            var mqttSubscribeOptions = mqttFactory.CreateSubscribeOptionsBuilder()
+                .WithTopicFilter(f => f.WithTopic(mqtt.Value.SharedSubscription)
+                .WithQualityOfServiceLevel(MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce))
+                .Build();
+
+            await mqttClient.SubscribeAsync(mqttSubscribeOptions, stoppingToken);
+
+            Console.WriteLine("MQTT client subscribed to topic.");
+
+            await Task.Delay(Timeout.Infinite, stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+                logger.LogInformation("Cargo.Ingest shutting down.");
+        }
+        finally
+        {
+            mqttClient.ApplicationMessageReceivedAsync -= ProcessMessage;
+
+            // TODO: Graceful MQTT disconnect
+        }
+
+        //How do I keep it running until the app terminates?
+
+        //await DisconnectAsync();
+        //Dispose();
+    }
+
+    private Task ProcessMessage(MqttApplicationMessageReceivedEventArgs message)
+    {
+        Console.WriteLine($"Received message on topic: {message.ApplicationMessage.Topic}");
+
+        if (message.ApplicationMessage.Topic.Contains("telemetry"))
+        {
+            string topicPath = message.ApplicationMessage.Topic;
+            string[] directoryNames = topicPath.Split('/');
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool hasDuplicates = directoryNames.Any(x => !seen.Add(x));
+
+            /*A warning message to notify us if we reuse the word "telemetry" other topic configs.*/
+            if (hasDuplicates) { Console.Error.WriteLine("IngestWorker.cs - ProcessMessage() - There are more than one topic containing the term \"telemetry\"! Processing logic depends on unique topic identifiers."); }
+
+            var payload = message.ApplicationMessage.Payload;
+
+            var reader = new Utf8JsonReader(payload);
+            TelemetryMessage? messageData = JsonSerializer.Deserialize<TelemetryMessage>(ref reader, TelemetryJson.Options);
+
+            Console.WriteLine($"truckID: {messageData.TruckId}, sequence ID: {messageData.Seq}, cargo temp [0]: {messageData.CargoTempC[0]}");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private async Task EstablishConnection(IMqttClient mqttClient, MqttClientOptions mqttClientOptions, CancellationToken cancellationToken)
+    {
+        var response = await mqttClient.ConnectAsync(mqttClientOptions, cancellationToken);
+
+        Console.WriteLine($"Connection result: {response.ResultCode}");
+        Console.WriteLine($"Client connected: {mqttClient.IsConnected}");
+
+        //Console.WriteLine("The MQTT client is connected.");
+        //Console.WriteLine(response.ToString());
+    }
+
+    private async Task DisconnectAsync()
+    {
+        //Will figure this out later
     }
 }
