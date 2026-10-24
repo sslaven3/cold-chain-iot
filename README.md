@@ -73,7 +73,7 @@ As of 2026-10-22: the schema, contracts, Compose stack, CI and the service shell
 place. The stack starts, migrations apply, and `/api/trucks` returns the seeded fleet.
 The simulator publishes over MQTT with store-and-forward buffering, status and Last Will;
 a 75 s network cut on 12 trucks lost and duplicated nothing (`sim/README.md`). Ingest
-(MQTT → Postgres) is the remaining Oct 28 sprint work. Until it lands, `truck-watch`
+(MQTT → Postgres) is due for the first demo on Nov 4; the proposal presentation is Oct 28. Until it lands, `truck-watch`
 shows what the cloud would receive.
 
 ## Workflow

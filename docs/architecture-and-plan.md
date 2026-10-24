@@ -1,7 +1,7 @@
 # Cold-Chain Shipment Monitor: Architecture & Plan (Draft v2)
 
 SENG650 Group Project. Idea 1, extending the SENG564 WVICBA Shipment Quality Audit Platform.
-Status: proposed (v3: C# REST API, single VPS confirmed, NOAA-driven ambient promoted to planned, schedule aligned to Wednesday check-ins). Last updated 2026-10-19.
+Status: proposed (v3: C# REST API, single VPS confirmed, NOAA-driven ambient promoted to planned, schedule aligned to Wednesday check-ins; proposal presentation moved to Oct 28). Last updated 2026-10-24.
 
 ## 1. Concept
 
@@ -171,13 +171,12 @@ A cheap physical device that publishes the **same telemetry payload** to the sam
 
 ## 7. Schedule (presentation Wed Dec 2, report Wed Dec 9)
 
-Sprints run Wednesday to Wednesday, ending at the 6 PM check-in. Each check-in has a demo goal.
+The proposal presentation is Wed Oct 28. Each Wednesday after it is a follow-up presentation and demo at the 6 PM check-in, and sprints run Wednesday to Wednesday between them. Each check-in has a demo goal.
 
 | Check-in | Sprint work | Demo at check-in |
 |---|---|---|
-| **Wed Oct 21** | Idea, architecture, plan, roles | Proposal: problem, architecture diagram, demo scenario, schedule |
-| **Wed Oct 28** | VPS + Docker + repo; Compose with Mosquitto, Timescale, migrate; schema v1; simulator v1 (synthetic ambient); ingest worker; C# API skeleton (`/health`, `/trucks`, `/readings`) | Simulated trucks publishing, rows landing in Postgres, Swagger UI live |
-| **Wed Nov 4** | 12+ trucks; store-and-forward buffer, seq/boot_id, idempotent ingest, LWT/heartbeat, outage tooling; shipments API | Cut a truck's link, reconnect, show 0 lost / 0 duplicates stored and the duplicate counter |
+| **Wed Oct 28** | Idea, architecture, plan, roles; VPS + Docker + repo; Compose with Mosquitto, Timescale, migrate; schema v1 + dev seed; simulator v1 (synthetic ambient) | **Proposal presentation:** problem, architecture diagram, demo scenario, schedule. Optional short preview of what already runs (simulator publishing, Swagger, dashboard on mock data) |
+| **Wed Nov 4** | Ingest worker; C# API (`/health`, `/trucks`, `/readings`, shipments); 12+ trucks; store-and-forward buffer, seq/boot_id, idempotent ingest, LWT/heartbeat, outage tooling | First demo: simulated trucks publishing and rows landing in Postgres, Swagger UI live; then cut a truck's link, reconnect, show 0 lost / 0 duplicates stored and the duplicate counter |
 | **Wed Nov 11** | Processor: excursions, gaps, verdicts, late re-evaluation, live and retroactive alerts; NOAA routes + ambient data; dashboard v1 (fleet map); **UI decision locked** | Heat soak injected during an outage, detected retroactively after reconnect, trucks moving on real WV roads |
 | **Wed Nov 18** | Dashboard: shipment timeline (Safe/Excursion/No Data/Backfilled), incident replay, review flow, CSV/PDF export; evaluation harness first runs | Full demo scenario end to end + first Mode A vs. B numbers |
 | **Wed Nov 25** (day before Thanksgiving; may be light or async) | **Feature freeze.** Full evaluation matrix (runs unattended), proxy vs. sensor comparison, TLS/auth hardening | Results charts, demo rehearsal |
@@ -217,10 +216,11 @@ Everyone writes tests for their own component and a section of the report.
 - 2026-10-19: Added optional stretch: ESP32-based hardware "truck" (or Shelly H&T) for learning and thermal-model calibration.
 - 2026-10-21: Cloud side moved from .NET 8 to .NET 10 LTS (.NET 8 support ends Nov 10, 2026, mid-project; .NET 10 is supported to Nov 2028). Packages use the newest stable release that is at least ~2 weeks old (`cloud/Directory.Packages.props`).
 - 2026-10-23: Shipments are created through the REST API (called by the web UI), with depart/arrive actions that set `departed_at`/`arrived_at`. Readings are linked to a shipment **by truck and time window** in the cloud, not stamped by the device: the simulator keeps sending `shipment_id: null`, and no `cmd` topic contract is needed. A device-set `shipment_id` (seed data, ESP32) still wins when present. `readings` is append-only, so the link is a view (`shipment_readings`, migration V003), and a truck may have only one shipment in progress at a time.
+- 2026-10-24: Proposal presentation is Wed Oct 28 (not Oct 21). The Wednesdays after it are follow-up presentations and demos. The ingest worker and the C# API skeleton, planned for an Oct 28 demo, are now due for the first demo on Nov 4, alongside the store-and-forward demo. Later check-ins are unchanged.
 
 ## 11. Open decisions
 
-1. Final team size (needed before the Oct 28 sprint starts).
+1. Final team size (needed before the Oct 28 proposal presentation).
 2. Custom dashboard vs. Grafana-only (lock by Nov 11). The SENG564 Figma Make prototype could seed the UI.
 3. Whether the Nov 25 check-in is held (Thanksgiving week).
 4. Expectations for report format and length.

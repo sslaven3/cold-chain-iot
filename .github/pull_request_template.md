@@ -1,6 +1,6 @@
 ## What
 
-<!-- One or two sentences. Link the check-in goal it serves (e.g. "Oct 28: rows landing in Postgres"). -->
+<!-- One or two sentences. Link the check-in goal it serves (e.g. "Nov 4: rows landing in Postgres"). -->
 
 ## Contracts touched
 

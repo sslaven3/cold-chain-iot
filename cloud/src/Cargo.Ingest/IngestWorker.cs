@@ -7,7 +7,7 @@ namespace Cargo.Ingest;
 /// <summary>
 /// Subscribes to every truck topic and writes readings to TimescaleDB.
 ///
-/// TODO (Oct 28 sprint, Leo), per architecture doc section 2 "Ingest correctness notes":
+/// TODO (Nov 4 demo, Leo), per architecture doc section 2 "Ingest correctness notes":
 ///   1. Connect with MQTTnet: MQTT v5, CleanStart = false, SessionExpiryInterval set,
 ///      QoS 1, subscribe to <see cref="MqttOptions.SharedSubscription"/>.
 ///   2. Turn off auto-acknowledge; ack each message only after its DB transaction commits.

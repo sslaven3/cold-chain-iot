@@ -21,7 +21,7 @@ app.MapHealthChecks("/api/health");
 
 var api = app.MapGroup("/api");
 api.MapTruckEndpoints();
-// TODO (Oct 28): /api/readings. (Nov 4): /api/shipments. (Nov 18): reviews, reports.
+// TODO (Nov 4): /api/readings, /api/shipments. (Nov 18): reviews, reports.
 
 app.MapHub<LiveHub>("/hubs/live");
 
