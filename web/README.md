@@ -1,20 +1,27 @@
 # Web dashboard (React + Vite + TypeScript)
 
-Owner: **Sean** (or the third team member, if one joins). Responsive, so it also demos on
-a phone.
+Owner: **Sean**. Responsive, so it also demos on a phone.
 
-Stack: React, React Router, Leaflet (OSM tiles) via react-leaflet, Recharts,
-`@microsoft/signalr`.
+Committed scope (architecture doc §7): truck online/offline status (no map), a shipment
+list, and a shipment detail page with the cargo temperature chart, the heat and freeze
+thresholds, excursions, and gaps shown as No Data. The dashboard polls `Cargo.Api`.
+
+**Temperatures are °C in the API; the dashboard shows °F.** Convert every temperature
+(readings, thresholds, excursion peaks) with one shared helper (°F = °C × 9/5 + 32) just
+before display, and label values °F. Don't convert in the API or the mocks.
+
+Stack: React, React Router, Recharts. Leaflet (react-leaflet) and `@microsoft/signalr` are
+installed for the stretch fleet map and live feed.
 
 ```
 src/
 ├── api/client.ts      # fetch wrapper for /api
 ├── api/types.ts       # response shapes (draft: ../contracts/api-draft.md)
 ├── api/mock.ts        # mock Cargo.Api for `npm run dev:mock`
-├── api/live.ts        # SignalR connection to /hubs/live
+├── api/live.ts        # SignalR connection to /hubs/live (stretch)
 ├── mocks/*.json       # mock responses, generated from the dev seed
 ├── components/        # verdict badges, timeline chart
-└── pages/             # Fleet map, Shipments, Shipment detail (timeline/review/export), Alerts
+└── pages/             # Fleet (status; map is stretch), Shipments, Shipment detail; Alerts and review/export are stretch
 mocks/                 # export.sql + make-mocks.sh: regenerate src/mocks from the seed
 ```
 
@@ -45,6 +52,4 @@ Good pages to start from: `/shipments/SHIP-0005` (outage, backfill, retroactive 
 excursion), `/shipments/SHIP-0004` (lost data, Incomplete), `/shipments/SHIP-0009`
 (not departed).
 
-Open decision (lock by Nov 11): custom dashboard vs. Grafana-only. The SENG564 Figma Make
-prototype (`docs/reference/seng564-prototype-brief.md`) can seed the shipment list and
-review screens.
+Decided 2026-10-28: a custom React dashboard with the reduced scope above, not Grafana.

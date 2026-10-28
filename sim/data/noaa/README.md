@@ -1,5 +1,8 @@
 # NOAA GHCN-D data (committed, offline-first)
 
+**Stretch goal** (architecture doc §11). The committed plan uses simulated weather
+profiles (summer heat, winter freeze, mild day) instead of real NOAA data.
+
 Prepared CSVs written by `sim/scripts/fetch_noaa.py` so demos and evaluation runs never
 depend on a live NOAA call. Raw downloads go in `raw/` and `cache/` (gitignored).
 

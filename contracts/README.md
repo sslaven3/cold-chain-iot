@@ -6,8 +6,8 @@ sides review.
 
 | Contract | Where | Producer | Consumers |
 |---|---|---|---|
-| SQL schema | [`../db/migrations/`](../db/migrations/) | `migrate` container | ingest, processor, API, eval harness, Grafana |
-| MQTT payloads | `*.schema.json` here | `truck-sim` (and the optional ESP32) | `cargo-ingest` |
+| SQL schema | [`../db/migrations/`](../db/migrations/) | `migrate` container | ingest, excursion detection, API, eval harness |
+| MQTT payloads | `*.schema.json` here | `truck-sim` (and the optional ESP32, stretch) | `cargo-ingest` |
 | REST API | `openapi/openapi.json` (generated); until then the draft in [`api-draft.md`](api-draft.md) | `Cargo.Api` via Swashbuckle | `web/`, eval harness |
 
 `examples/` holds one valid payload per schema. Tests on **both** sides load them, so a
@@ -22,12 +22,13 @@ own subtree.
 | Topic | QoS | Retained | Payload | Notes |
 |---|---|---|---|---|
 | `.../telemetry` | 1 | no | `telemetry.schema.json` | Periodic sample, default every 10 s of simulated time |
-| `.../events` | 1 | no | `event.schema.json` | Door, shock, boot, power |
+| `.../events` | 1 | no | `event.schema.json` | Door, boot (shock and power: stretch) |
 | `.../status` | 1 | **yes** | `status.schema.json` | `online` on connect; Last Will publishes `offline` |
-| `.../cmd` | 1 | no | TBD | Optional downlink: thresholds, profile, sample rate |
 
-Cloud ingest subscribes with a shared subscription so 1–2 workers split the load:
-`$share/ingest/wvicba/v1/trucks/+/#`, persistent session, manual ack after DB commit.
+Cloud ingest subscribes to `wvicba/v1/trucks/+/#` at QoS 1. Stretch: a shared
+subscription (`$share/ingest/wvicba/v1/trucks/+/#`) so 1–2 workers split the load, a
+persistent session, and manual ack after the DB commit. No `cmd` downlink topic is
+planned (decision 2026-10-23).
 
 ## Identity and ordering rules
 
@@ -36,6 +37,7 @@ Cloud ingest subscribes with a shared subscription so 1–2 workers split the lo
   unique indexes.
 - `seq` is shared by telemetry and events within a boot, so a gap in `seq` means data is
   lost or still buffered regardless of topic.
+- Temperatures are °C on the wire, in the database and in the API.
 - All logic orders by `event_time`, never arrival order. `received_at` is stamped by
   ingest; `received_at - event_time` is lateness.
 - `buffered: true` means the message waited in the truck's store-and-forward buffer

@@ -2,6 +2,20 @@
 
 Owner: **Leo**. Everything between the MQTT broker and the browser.
 
+Committed scope (Leo is writing this by hand to learn, so it is deliberately small):
+
+- **MQTT ingestion:** receive and deserialize telemetry.
+- **Validation:** reject malformed or invalid payloads.
+- **Persistence:** write readings to PostgreSQL using the shared schema.
+- **Duplicate prevention:** idempotent inserts (`ON CONFLICT DO NOTHING` on the unique key).
+- **REST API:** a minimal ASP.NET Core API with read-only endpoints.
+- **Excursion detection:** cargo temperatures against the scenario's heat and freeze thresholds.
+- **Testing:** a handful of focused unit and integration tests for ingestion, persistence
+  and excursion detection.
+
+Everything else that was planned here (gaps, verdicts, alerts, SignalR, reports, ingest
+hardening) is a stretch goal; see `docs/architecture-and-plan.md` §11.
+
 ```
 cloud/
 ├── Cargo.sln
@@ -11,11 +25,11 @@ cloud/
 ├── Dockerfile                 # one image per service: --build-arg PROJECT=Cargo.Api
 ├── src/
 │   ├── Cargo.Data/            # shared models (telemetry contract, verdicts) + Dapper repos
-│   ├── Cargo.Ingest/          # Worker: MQTTnet subscriber -> batched idempotent INSERTs
-│   ├── Cargo.Processor/       # Worker: excursions, gaps, verdicts, live/retroactive alerts
-│   └── Cargo.Api/             # ASP.NET Core REST + SignalR + reports, Swagger at /swagger
+│   ├── Cargo.Ingest/          # Worker: MQTTnet subscriber -> validate -> idempotent INSERTs
+│   ├── Cargo.Processor/       # Worker: basic excursion detection (gaps, verdicts, alerts: stretch)
+│   └── Cargo.Api/             # ASP.NET Core read-only REST, Swagger at /swagger (Hubs/: stretch)
 └── tests/
-    └── Cargo.Tests/           # xUnit v3; contract tests + Testcontainers integration tests
+    └── Cargo.Tests/           # xUnit v3; focused unit tests + a few Testcontainers integration tests
 ```
 
 ## Run locally
@@ -40,5 +54,6 @@ passwords; override them with user secrets or environment variables
 - Wire payloads are snake_case JSON; use `TelemetryJson.Options`.
 - Verdict and review strings come from `Cargo.Data.Models` constants and must match the
   SQL `CHECK` constraints.
+- Temperatures are °C everywhere in the cloud side; the dashboard converts to °F.
 - API routes live under `/api`. Commit a snapshot of `/swagger/v1/swagger.json` to
   `contracts/openapi/openapi.json` when endpoints change.
