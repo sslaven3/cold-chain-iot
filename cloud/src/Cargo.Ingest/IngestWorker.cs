@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Xml.Linq;
 using Cargo.Data.Models;
+using Cargo.Data.Repositories;
 using Cargo.Data.Telemetry;
 using Humanizer;
 using Microsoft.Extensions.Options;
@@ -28,7 +29,8 @@ namespace Cargo.Ingest;
 public sealed class IngestWorker(
     ILogger<IngestWorker> logger,
     IOptions<MqttOptions> mqtt,
-    IOptions<IngestOptions> ingest) : BackgroundService
+    IOptions<IngestOptions> ingest,
+    ReadingRepository readingRepository) : BackgroundService
 {
 
     private int lifespan = 25;
@@ -89,29 +91,32 @@ public sealed class IngestWorker(
         //Dispose();
     }
 
-    private Task ProcessMessage(MqttApplicationMessageReceivedEventArgs message)
+    private async Task ProcessMessage(MqttApplicationMessageReceivedEventArgs message)
     {
+        message.AutoAcknowledge = false;
+
         Console.WriteLine($"Received message on topic: {message.ApplicationMessage.Topic}");
 
-        if (message.ApplicationMessage.Topic.Contains("telemetry"))
-        {
-            string topicPath = message.ApplicationMessage.Topic;
-            string[] directoryNames = topicPath.Split('/');
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            bool hasDuplicates = directoryNames.Any(x => !seen.Add(x));
-
-            /*A warning message to notify us if we reuse the word "telemetry" other topic configs.*/
-            if (hasDuplicates) { Console.Error.WriteLine("IngestWorker.cs - ProcessMessage() - There are more than one topic containing the term \"telemetry\"! Processing logic depends on unique topic identifiers."); }
-
+        if (message.ApplicationMessage.Topic.EndsWith("/telemetry", StringComparison.Ordinal))
+        { 
             var payload = message.ApplicationMessage.Payload;
 
             var reader = new Utf8JsonReader(payload);
             TelemetryMessage? messageData = JsonSerializer.Deserialize<TelemetryMessage>(ref reader, TelemetryJson.Options);
 
-            Console.WriteLine($"truckID: {messageData.TruckId}, sequence ID: {messageData.Seq}, cargo temp [0]: {messageData.CargoTempC[0]}");
-        }
+            if (messageData != null)
+            {
+                //Console.WriteLine($"truckID: {messageData.TruckId}, sequence ID: {messageData.Seq}, cargo temp [0]: {messageData.CargoTempC[0]}");
+                Console.WriteLine($"Message recieved from truckID: {messageData.TruckId}");
 
-        return Task.CompletedTask;
+                int rowsAffected = await readingRepository.InsertAsync(messageData, CancellationToken.None);
+                logger.LogInformation("Persisted telemetry for {TruckId}, seq {Seq}. Rows affected: {Rows}",
+                    messageData.TruckId, messageData.Seq, rowsAffected);
+
+                await message.AcknowledgeAsync(CancellationToken.None);
+            }
+
+        }
     }
 
     private async Task EstablishConnection(IMqttClient mqttClient, MqttClientOptions mqttClientOptions, CancellationToken cancellationToken)
