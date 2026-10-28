@@ -3,10 +3,12 @@
 WVU SENG650 (Cloud Computing & Internet of Things) group project. It extends the SENG564 **WVICBA
 Shipment Quality Audit** prototype, replacing NOAA weather as a proxy with **in-truck sensor
 telemetry over MQTT**. Trucks lose cellular coverage, so each gateway buffers readings and
-uploads them after reconnecting. The cloud deduplicates them, orders them by event time
-and rebuilds an accurate incident timeline, and it never reports a false "safe".
+uploads them after reconnecting. The cloud stores each reading exactly once, checks
+cargo temperatures by the time each reading was taken (so problems during an outage
+still show up), and never reports a missing stretch of data as "safe".
 
 - Architecture and plan: [`docs/architecture-and-plan.md`](docs/architecture-and-plan.md)
+  (committed scope in §1–§9; stretch goals in §11)
 - VPS setup (Rocky Linux 9 on IONOS): [`docs/vps-setup-runbook.md`](docs/vps-setup-runbook.md)
 - SENG564 prototype brief (background): [`docs/reference/seng564-prototype-brief.md`](docs/reference/seng564-prototype-brief.md)
 
@@ -15,12 +17,12 @@ and rebuilds an accurate incident timeline, and it never reports a false "safe".
 | Path | What | Owner |
 |---|---|---|
 | [`sim/`](sim/) | Truck simulator (Python): sensors, thermal model, store-and-forward, faults | Sean |
-| [`eval/`](eval/) | Evaluation harness (Python): scenario matrix, scoring, proxy vs. sensor | Sean |
-| [`cloud/`](cloud/) | .NET solution: `Cargo.Ingest`, `Cargo.Processor`, `Cargo.Api`, `Cargo.Data`, tests | Leo |
-| [`web/`](web/) | React + Vite dashboard (fleet map, shipments, timeline, review) | Sean |
+| [`eval/`](eval/) | Evaluation harness (Python): outage scenarios, Mode A vs. B, scoring | Sean |
+| [`cloud/`](cloud/) | .NET solution: ingestion, excursion detection, read-only API, tests | Leo |
+| [`web/`](web/) | React + Vite dashboard (truck status, shipments, temperature chart in °F) | Sean |
 | [`db/`](db/) | SQL-first schema (`migrations/*.sql`), migrate script, dev seed data + [schema tour](db/seed/README.md) | co-owned |
 | [`contracts/`](contracts/) | MQTT payload JSON Schemas, topic map, OpenAPI snapshot | co-owned |
-| [`infra/`](infra/) | Mosquitto, Caddy, Prometheus, Grafana configs | Sean |
+| [`infra/`](infra/) | Mosquitto and Caddy configs (Prometheus and Grafana are stretch) | Sean |
 | [`scripts/`](scripts/) | MQTT password generation, network-cut demo tooling | Sean |
 | [`hardware/`](hardware/) | Optional ESP32 "truck" (stretch goal) | anyone |
 | [`docs/`](docs/) | Plan, runbook, report material | everyone |
@@ -46,7 +48,7 @@ docker compose ps
 | `/` | Dashboard |
 | `/swagger` | API docs (OpenAPI) |
 | `/api/health` | API + database health |
-| `/grafana` | Ops metrics |
+| `/grafana` | Ops metrics (stretch) |
 
 Locally Caddy uses its own self-signed certificate; accept the browser warning. On the VPS,
 set `DOMAIN` in `.env` to the server's DNS name and Caddy gets a Let's Encrypt certificate.
@@ -69,12 +71,18 @@ Per-component dev loops are in each folder's README.
 
 ## Status
 
-As of 2026-10-22: the schema, contracts, Compose stack, CI and the service shells are in
-place. The stack starts, migrations apply, and `/api/trucks` returns the seeded fleet.
-The simulator publishes over MQTT with store-and-forward buffering, status and Last Will;
-a 75 s network cut on 12 trucks lost and duplicated nothing (`sim/README.md`). Ingest
-(MQTT → Postgres) is due for the first demo on Nov 4; the proposal presentation is Oct 28. Until it lands, `truck-watch`
-shows what the cloud would receive.
+As of 2026-10-28 (end of Sprint 1): the schema, contracts, Compose stack, CI and the
+service shells are in place. The stack starts, migrations apply, and `/api/trucks` returns
+the seeded fleet. The simulator publishes over MQTT with store-and-forward buffering,
+status and Last Will; a 75 s network cut on 12 trucks lost and duplicated nothing
+(`sim/README.md`). Ingest receives and deserializes telemetry; validation and writes to
+Postgres are next (Sprint 2). Until they land, `truck-watch` shows what the cloud would
+receive.
+
+Scope was reduced on 2026-10-28 to match the proposal. Some code in the repo is
+scaffolding for stretch goals (Processor alerts, the SignalR hub, the fleet map, NOAA and
+route fetchers, Mode B2, proxy vs. sensor, Grafana). It stays, but the committed plan
+doesn't depend on it; see the architecture doc §11.
 
 ## Workflow
 

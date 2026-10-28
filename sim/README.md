@@ -8,20 +8,20 @@ sim/
 │   ├── __main__.py      # entry point (`truck-sim`): signal handling, then runner.run()
 │   ├── runner.py        # the fleet: one Truck + Uplink + MQTT client per truck, tick loop
 │   ├── truck.py         # one gateway: sensors + movement -> telemetry/event payloads
-│   ├── movement.py      # straight-line driving between WV cities (until real routes land)
+│   ├── movement.py      # straight-line driving between WV cities (real road routes: stretch)
 │   ├── uplink.py        # buffer-first MQTT sender: QoS 1, status + Last Will
 │   ├── buffer.py        # SQLite store-and-forward outbox (one file per truck)
 │   ├── thermal.py       # cargo temp lags ambient + solar gain + door
-│   ├── ambient/         # AmbientProvider interface; synthetic now, NOAA GHCN-D later
+│   ├── ambient/         # AmbientProvider: simulated weather profiles (NOAA GHCN-D provider: stretch)
 │   ├── payload.py       # builds payloads matching contracts/*.schema.json
 │   ├── faults.py        # fault injector + modem toggle (Nov 4)
 │   ├── ground_truth.py  # what really happened, for scoring evaluation runs
 │   ├── control_api.py   # sim-control API (FastAPI) on :8090 (Nov 4)
 │   └── watch.py         # `truck-watch`: per-truck stream health from the broker's side
 ├── scenarios/           # scripted demo / evaluation scenarios (JSON)
-├── data/noaa/           # prepared GHCN-D CSVs (committed)
-├── data/routes/         # route GeoJSON (committed)
-├── scripts/             # one-off data fetchers
+├── data/noaa/           # prepared GHCN-D CSVs (stretch)
+├── data/routes/         # route GeoJSON (stretch)
+├── scripts/             # one-off data fetchers for NOAA and routes (stretch)
 └── tests/               # pytest; see tests/README.md for the broker test
 ```
 

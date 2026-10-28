@@ -1,5 +1,8 @@
 # WV delivery routes (GeoJSON)
 
+**Stretch goal** (architecture doc §11). The committed dashboard has no map, and trucks
+move in straight lines between WV cities.
+
 Road geometry fetched once by `sim/scripts/fetch_routes.py` (OSRM) and committed here,
 so simulated GPS positions follow real roads.
 

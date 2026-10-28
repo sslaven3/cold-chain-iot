@@ -5,6 +5,12 @@ something to read before the real pipeline produces data. This page uses that da
 explain the schema in [`../migrations/V001__schema_v1.sql`](../migrations/V001__schema_v1.sql):
 what each table is for, which service writes it, and queries to run against it.
 
+> **Scope note (2026-10-28):** the seed covers the full schema, including tables that only
+> stretch features write (`coverage_gaps`, `alerts`, `reviews`, `ingest_stats`, verdicts;
+> see the architecture doc §11). In the committed plan, `excursions` are written by basic
+> excursion detection, and the "processor" rows below that write gaps, alerts and verdicts
+> describe stretch work.
+
 ## Loading and resetting
 
 - It loads automatically when `SEED_DEV_DATA=true` in `.env` (the default in

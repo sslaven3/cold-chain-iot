@@ -25,19 +25,29 @@ gets settled in that PR, and this page is deleted once every endpoint exists.
 
 ## Endpoints
 
-| Method and path | Returns | Sprint | Notes |
-|---|---|---|---|
-| `GET /api/trucks` | `Truck[]` | exists | |
-| `GET /api/shipments` | `ShipmentSummary[]` | Nov 4 | Newest departure first, scheduled ones on top. Filtering is client-side for now (10–100 rows). |
-| `GET /api/shipments/{id}` | `ShipmentDetail` | Nov 4 | Summary plus `profile`, `excursions`, `coverageGaps`, `reviews` |
-| `GET /api/shipments/{id}/timeline` | `Timeline` | Nov 18 | 5-minute bands plus a 1-minute temperature series |
-| `GET /api/readings?shipmentId=&truckId=&from=&to=&limit=` | `Reading[]` | Nov 4 | Raw readings ordered by `eventTime`; `limit` caps the result |
-| `GET /api/alerts?shipmentId=&unacknowledged=` | `Alert[]` | Nov 11 | Newest first |
-| `POST /api/shipments` | `ShipmentDetail` (201) | Nov 4 | Body: the summary's editable fields; `verdict` starts as `Pending` |
-| `POST /api/shipments/{id}/depart` | `ShipmentDetail` | Nov 4 | Sets `departedAt` (now, or a given time). `409` if the truck already has a shipment in progress (SQLSTATE `23P01` from V003's constraint). |
-| `POST /api/shipments/{id}/arrive` | `ShipmentDetail` | Nov 4 | Sets `arrivedAt` |
+The committed API is **read-only** (decision 2026-10-28). Shipments for scenarios are
+loaded with SQL, not created through the API.
 
-The `POST` bodies aren't drafted yet; the dashboard forms will come after the read side.
+| Method and path | Returns | Due | Notes |
+|---|---|---|---|
+| `GET /api/health` | health check | exists | |
+| `GET /api/trucks` | `Truck[]` | exists | |
+| `GET /api/readings?shipmentId=&truckId=&from=&to=&limit=` | `Reading[]` | Nov 11 | Raw readings ordered by `eventTime`; `limit` caps the result. The dashboard's temperature chart is built from this. |
+| `GET /api/shipments` | `ShipmentSummary[]` | Nov 18 | Newest departure first, scheduled ones on top. Filtering is client-side (10–100 rows). |
+| `GET /api/shipments/{id}` | `ShipmentDetail` | Nov 18 | Summary plus `profile` and `excursions`. `coverageGaps` and `reviews` are `[]` until their stretch features exist. |
+
+Stretch endpoints (not committed). The three shipment `POST` endpoints are the first to
+pick up; until then shipments are loaded with SQL.
+
+| Method and path | Returns | Notes |
+|---|---|---|
+| `GET /api/shipments/{id}/timeline` | `Timeline` | 5-minute bands plus a 1-minute temperature series, computed on the server |
+| `GET /api/alerts?shipmentId=&unacknowledged=` | `Alert[]` | Newest first |
+| `POST /api/shipments` | `ShipmentDetail` (201) | Body: the summary's editable fields; `verdict` starts as `Pending` |
+| `POST /api/shipments/{id}/depart` | `ShipmentDetail` | Sets `departedAt`. `409` if the truck already has a shipment in progress (SQLSTATE `23P01` from V003's constraint). |
+| `POST /api/shipments/{id}/arrive` | `ShipmentDetail` | Sets `arrivedAt` |
+
+Temperatures in every response are °C. The dashboard converts them to °F for display.
 
 ## Derived fields
 
@@ -49,6 +59,9 @@ The `POST` bodies aren't drafted yet; the dashboard forms will come after the re
   the shipment's window.
 
 ## Timeline rules
+
+In the committed scope the dashboard applies these rules itself, from `/api/readings`
+and the shipment's `excursions`; the `/timeline` endpoint is stretch.
 
 `from` is `departedAt`; `to` is `arrivedAt`, or now while in transit. Both are null
 (and the lists empty) for a scheduled shipment.
