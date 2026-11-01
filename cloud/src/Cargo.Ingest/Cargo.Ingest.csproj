@@ -16,4 +16,11 @@
     <ProjectReference Include="..\Cargo.Data\Cargo.Data.csproj" />
   </ItemGroup>
 
+    <ItemGroup>
+        <Content Include="..\..\..\contracts\telemetry.schema.json"
+                 Link="contracts\telemetry.schema.json"
+                 CopyToOutputDirectory="PreserveNewest"
+                 CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+
 </Project>

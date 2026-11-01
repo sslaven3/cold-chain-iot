@@ -1,9 +1,13 @@
+using System.Buffers;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Xml.Linq;
 using Cargo.Data.Models;
 using Cargo.Data.Repositories;
 using Cargo.Data.Telemetry;
 using Humanizer;
+using Json.Schema;
 using Microsoft.Extensions.Options;
 using MQTTnet;
 using MQTTnet.Formatter;
@@ -30,11 +34,9 @@ public sealed class IngestWorker(
     ILogger<IngestWorker> logger,
     IOptions<MqttOptions> mqtt,
     IOptions<IngestOptions> ingest,
-    ReadingRepository readingRepository) : BackgroundService
+    ReadingRepository readingRepository,
+    TelemetryValidator telemetryValidator): BackgroundService
 {
-
-    private int lifespan = 25;
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         logger.LogInformation(
@@ -94,6 +96,11 @@ public sealed class IngestWorker(
     private async Task ProcessMessage(MqttApplicationMessageReceivedEventArgs message)
     {
         message.AutoAcknowledge = false;
+
+        byte[] telemetryData = message.ApplicationMessage.Payload.ToArray();
+        bool isValid = telemetryValidator.Validate(telemetryData);
+
+        //TODO: Add if condition to branch successful validation vs failed validation paths. 
 
         Console.WriteLine($"Received message on topic: {message.ApplicationMessage.Topic}");
 

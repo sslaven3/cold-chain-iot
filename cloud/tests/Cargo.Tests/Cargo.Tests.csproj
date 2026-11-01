@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Cargo.Data\Cargo.Data.csproj" />
+    <ProjectReference Include="..\..\src\Cargo.Ingest\Cargo.Ingest.csproj" />
   </ItemGroup>
 
   <!-- Shared contracts and migrations, so a change on either side fails these tests. -->
@@ -23,6 +24,7 @@
     <None Include="..\..\..\contracts\examples\*.json" LinkBase="contracts\examples" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\db\migrations\*.sql" LinkBase="db\migrations" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\db\seed\*.sql" LinkBase="db\seed" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\contracts\telemetry.schema.json" Link="contracts\telemetry.schema.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
