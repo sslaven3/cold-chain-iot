@@ -55,9 +55,16 @@ pane_ingest() {
   fi
   docker compose logs -f -t --no-log-prefix --since 10s cargo-ingest 2>&1 \
   | sed -u -n -E \
-      -e 's/^[0-9-]+T([0-9:]{8})[^ ]* .*Persisted telemetry for ([^,]+), seq ([0-9]+)\. Rows affected: 0.*/\1  \2  seq \3  DUPLICATE, skipped/p' \
-      -e 's/^[0-9-]+T([0-9:]{8})[^ ]* .*Persisted telemetry for ([^,]+), seq ([0-9]+)\. Rows affected: [0-9]+.*/\1  \2  seq \3  stored/p' \
-      -e '/(fail|crit|warn): |Exception/p'
+      -e 's/^([0-9-]+T[0-9:]{8})[^ ]* .*Persisted telemetry for ([^,]+), seq ([0-9]+)\. Rows affected: 0.*/\1  \2  seq \3  DUPLICATE, skipped/p' \
+      -e 's/^([0-9-]+T[0-9:]{8})[^ ]* .*Persisted telemetry for ([^,]+), seq ([0-9]+)\. Rows affected: [0-9]+.*/\1  \2  seq \3  stored/p' \
+      -e '/(fail|crit|warn): |Exception/p' \
+  | TZ=$TZ_SHOW gawk '
+      # docker log time (UTC) -> HH:MM:SS Eastern, to match the database pane
+      match($0, /^[0-9-]+T[0-9:]+(\.[0-9]+)?Z?/) {
+        ts = substr($0, 1, 19)
+        $0 = strftime("%H:%M:%S", mktime(gensub(/[-T:]/, " ", "g", ts), 1)) substr($0, RLENGTH + 1)
+      }
+      { print; fflush() }'
 }
 
 # Readings stored since the demo started, per truck, every 5 s.
@@ -188,18 +195,27 @@ launch() {
   if tmux has-session -t "$SESSION" 2>/dev/null; then exec tmux attach -t "$SESSION"; fi
   [ -n "$(docker compose ps -q truck-sim)" ] || { echo "truck-sim is not running: docker compose up -d" >&2; exit 1; }
 
+  if [ "$(tput cols)" -lt 180 ]; then
+    echo "Note: the panes read best in a terminal at least 180 columns wide (maximize the window)."
+    sleep 2
+  fi
+
   local env="DEMO_START=$(date -u +%Y-%m-%dT%H:%M:%SZ) DEMO_INGEST_RAW=${DEMO_INGEST_RAW:-0}"
-  tmux new-session -d -s "$SESSION" -x "$(tput cols)" -y "$(tput lines)" "$env bash '$SELF' pane-watch"
+  local watch ingest db narrator
+  # Pane ids, not indexes or "the current pane", so titles land on the right pane.
+  watch=$(tmux new-session -d -P -F '#{pane_id}' -s "$SESSION" -x "$(tput cols)" -y "$(tput lines)" \
+    "$env bash '$SELF' pane-watch")
   tmux set -t "$SESSION" remain-on-exit on
   tmux set -t "$SESSION" mouse on
   tmux set -t "$SESSION" pane-border-status top
-  tmux select-pane -t "$SESSION:0.0" -T "truck-watch (broker side)"
-  tmux split-window -h -t "$SESSION:0.0" "$env bash '$SELF' pane-ingest"
-  tmux select-pane -T "cargo-ingest"
-  tmux split-window -v -t "$SESSION:0.0" "$env bash '$SELF' pane-db"
-  tmux select-pane -T "database"
-  tmux split-window -v -t "$SESSION:0.2" "$env bash '$SELF' pane-narrate"
-  tmux select-pane -T "narrator"
+  tmux set -t "$SESSION" allow-rename off
+  ingest=$(tmux split-window -h -P -F '#{pane_id}' -t "$watch" "$env bash '$SELF' pane-ingest")
+  db=$(tmux split-window -v -P -F '#{pane_id}' -t "$watch" "$env bash '$SELF' pane-db")
+  narrator=$(tmux split-window -v -P -F '#{pane_id}' -t "$ingest" "$env bash '$SELF' pane-narrate")
+  tmux select-pane -t "$watch" -T "truck-watch (broker side)"
+  tmux select-pane -t "$ingest" -T "cargo-ingest"
+  tmux select-pane -t "$db" -T "database"
+  tmux select-pane -t "$narrator" -T "narrator"
   exec tmux attach -t "$SESSION"
 }
 
