@@ -76,6 +76,9 @@ services:
   cargo-ingest:
     build:
       context: ./cloud
+      # the ingest validator ships contracts/telemetry.schema.json
+      additional_contexts:
+        contracts: ./contracts
       args:
         PROJECT: Cargo.Ingest
     restart: unless-stopped
@@ -95,6 +98,9 @@ services:
   cargo-processor:
     build:
       context: ./cloud
+      # the ingest validator ships contracts/telemetry.schema.json
+      additional_contexts:
+        contracts: ./contracts
       args:
         PROJECT: Cargo.Processor
     restart: unless-stopped
@@ -108,6 +114,9 @@ services:
   cargo-api:
     build:
       context: ./cloud
+      # the ingest validator ships contracts/telemetry.schema.json
+      additional_contexts:
+        contracts: ./contracts
       args:
         PROJECT: Cargo.Api
     restart: unless-stopped
