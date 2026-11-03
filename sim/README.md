@@ -72,7 +72,12 @@ sh scripts/outage.sh restore    # backlog replays: buffered rises, gaps/dups sta
 ```
 
 `truck-watch` reports a few gaps per truck if it starts after the simulator: it simply
-missed the first seqs. Start it first for exact counts.
+missed the first seqs. Start it first for exact counts, or pass `--from-first-seen` to
+count gaps from the first seq it saw.
+
+For check-ins, `bash scripts/demo.sh` (on the VPS, needs tmux) runs all of this in one
+split-screen tmux session: truck-watch, the ingest log and the database update live
+while a narrator pane walks through a network cut and restore.
 
 Settings come from environment variables; see the "Truck simulator" block in
 `../.env.example`.

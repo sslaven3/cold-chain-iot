@@ -42,9 +42,15 @@ class StreamStats:
         """Missing seqs between 1 and the highest seen (a boot's seq starts at 1)."""
         return (max(self.seqs) - len(self.seqs)) if self.seqs else 0
 
+    @property
+    def gaps_since_first_seen(self) -> int:
+        """Missing seqs after the lowest seen, for a watcher started after the simulator."""
+        return (max(self.seqs) - min(self.seqs) + 1 - len(self.seqs)) if self.seqs else 0
+
 
 class Watcher:
-    def __init__(self, validate: bool = False) -> None:
+    def __init__(self, validate: bool = False, from_first_seen: bool = False) -> None:
+        self.from_first_seen = from_first_seen
         self.streams: dict[tuple[str, str], StreamStats] = defaultdict(StreamStats)
         self.status: dict[str, str] = {}
         self.invalid: list[str] = []
@@ -88,7 +94,8 @@ class Watcher:
             for (tid, boot), s in sorted(self.streams.items()):
                 lines.append(
                     f"{tid:8} {boot:9} {s.messages:6} {s.events:6} {max(s.seqs):7} "
-                    f"{s.gaps:5} {s.duplicates:5} {s.buffered:8} {s.max_late_s:8.0f}s  "
+                    f"{s.gaps_since_first_seen if self.from_first_seen else s.gaps:5} "
+                    f"{s.duplicates:5} {s.buffered:8} {s.max_late_s:8.0f}s  "
                     f"{self.status.get(tid, '-')}")
             for tid in sorted(set(self.status) - {t for t, _ in self.streams}):
                 lines.append(f"{tid:8} {'-':9} {'':>6} {'':>6} {'':>7} {'':>5} {'':>5} "
@@ -134,9 +141,11 @@ def main() -> None:
     p.add_argument("--seconds", type=float, default=0, help="stop after N seconds (0 = never)")
     p.add_argument("--every", type=float, default=10, help="report interval in seconds")
     p.add_argument("--validate", action="store_true", help="check payloads against contracts/")
+    p.add_argument("--from-first-seen", action="store_true",
+                   help="count gaps from the first seq seen, not seq 1 (watcher started late)")
     args = p.parse_args()
 
-    watcher = Watcher(validate=args.validate)
+    watcher = Watcher(validate=args.validate, from_first_seen=args.from_first_seen)
     client = subscribe(watcher, args.host, args.port, args.user, args.password)
     start = time.monotonic()
     try:
