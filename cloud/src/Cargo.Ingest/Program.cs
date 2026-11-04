@@ -2,6 +2,7 @@ using Cargo.Data;
 using Cargo.Ingest;
 
 var builder = Host.CreateApplicationBuilder(args);
+builder.Logging.AddFilter("Npgsql.Command", LogLevel.Warning);
 
 builder.Services.AddCargoData(builder.Configuration);
 builder.Services.Configure<MqttOptions>(builder.Configuration.GetSection(MqttOptions.Section));
