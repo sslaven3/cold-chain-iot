@@ -141,6 +141,21 @@ def test_backlog_from_an_outage_is_marked_buffered(up) -> None:
     assert [(b["seq"], b["buffered"]) for _, b in up.client.data()] == [(1, True), (2, False)]
 
 
+def test_overdue_puback_holds_new_messages_so_they_go_out_marked_buffered(up) -> None:
+    # A silent link: the client still looks connected, but no PUBACK comes back.
+    up.stall_after_s = 0.0
+    _connect(up)
+    up.enqueue("t", _msg(1, T0))
+    up.pump(T0)                       # goes out live; its PUBACK never arrives
+    up.enqueue("t", _msg(2, T0 + timedelta(seconds=10)))
+    assert up.pump(T0 + timedelta(seconds=10)) == 0
+    assert up.buffer.depth() == 2     # held back, nothing lost
+
+    _ack_all(up)                      # the link recovers
+    up.pump(T0 + timedelta(seconds=20))
+    assert [(b["seq"], b["buffered"]) for _, b in up.client.data()] == [(1, False), (2, True)]
+
+
 def test_puback_before_disconnect_is_not_resent_after_reconnect(up) -> None:
     _connect(up)
     up.enqueue("t", _msg(1, T0))

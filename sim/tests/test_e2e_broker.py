@@ -13,6 +13,7 @@ from dataclasses import replace
 import pytest
 
 from truck_sim.config import SimConfig
+from truck_sim.control import FleetControl
 from truck_sim.runner import run
 from truck_sim.watch import Watcher, subscribe
 
@@ -66,3 +67,46 @@ def test_fleet_publishes_complete_valid_streams(tmp_path) -> None:
     from truck_sim.buffer import StoreAndForwardBuffer
     for t in trucks:
         assert StoreAndForwardBuffer(tmp_path / "buf" / f"{t}.sqlite").depth() == 0
+
+
+@pytest.mark.skipif(not (TRUCK_PW and INGEST_PW), reason="MQTT credentials not set")
+def test_one_truck_outage_leaves_the_others_running_and_loses_nothing(tmp_path) -> None:
+    watcher = Watcher(from_first_seen=True)
+    sub = subscribe(watcher, HOST, PORT, INGEST_USER, INGEST_PW, client_id="e2e-test-modem")
+    cfg = replace(SimConfig(), mqtt_host=HOST, mqtt_port=PORT, mqtt_truck_password=TRUCK_PW,
+                  num_trucks=3, sim_speed=50, buffer_dir=str(tmp_path / "buf"),
+                  log_dir=str(tmp_path / "logs"))
+    control = FleetControl()
+    stop = threading.Event()
+    sim = threading.Thread(target=run, args=(cfg, stop, "e2e-modem", control), daemon=True)
+    sim.start()
+
+    def messages(tid: str) -> int:
+        return sum(s.messages for (t, _), s in watcher.streams.items() if t == tid)
+
+    try:
+        trucks = {cfg.truck_id(n) for n in range(1, 4)}
+        assert _wait_for(lambda: all(watcher.status.get(t) == "online" for t in trucks), 10)
+        time.sleep(1)
+        control.request_modem("TRK-02", False)
+        # The Last Will arrives at once, without waiting for the keepalive.
+        assert _wait_for(lambda: watcher.status.get("TRK-02") == "offline", 3)
+        time.sleep(0.5)
+        silent, other = messages("TRK-02"), messages("TRK-01")
+        time.sleep(2)
+        assert messages("TRK-02") == silent
+        assert messages("TRK-01") > other
+        assert watcher.status.get("TRK-01") == "online"
+        control.request_modem("TRK-02", True)
+        assert _wait_for(lambda: watcher.status.get("TRK-02") == "online", 10)
+        time.sleep(2)
+    finally:
+        stop.set()
+        sim.join(timeout=10)
+    sub.disconnect()
+    sub.loop_stop()
+
+    stats = next(s for (tid, _), s in watcher.streams.items() if tid == "TRK-02")
+    assert stats.gaps_since_first_seen == 0
+    assert stats.duplicates == 0
+    assert stats.buffered >= 5
