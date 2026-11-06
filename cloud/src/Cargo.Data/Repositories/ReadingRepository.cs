@@ -1,3 +1,4 @@
+using Cargo.Data.Models;
 using Cargo.Data.Telemetry;
 using Dapper;
 using Npgsql;
@@ -85,5 +86,42 @@ public sealed class ReadingRepository(NpgsqlDataSource db)
         await using var conn = await db.OpenConnectionAsync(ct);
 
         return await conn.ExecuteAsync(new CommandDefinition(sql, parameters: parameters, cancellationToken: ct));
+    }
+
+    public async Task<IReadOnlyList<Reading>> ListAsync(CancellationToken ct)
+    {
+        const string sql = """
+    SELECT
+        shipment_id AS ShipmentId,
+        NULL::text AS LinkedBy,
+        truck_id AS TruckId,
+        boot_id AS BootId,
+        seq AS Seq,
+        event_time AS EventTime,
+        sent_time AS SentTime,
+        received_at AS ReceivedAt,
+        buffered AS Buffered,
+        cargo_temp_c AS CargoTempC,
+        ambient_temp_c AS AmbientTempC,
+        humidity_pct AS HumidityPct,
+        light_lux AS LightLux,
+        shock_g AS ShockG,
+        door_open AS DoorOpen,
+        lat AS Lat,
+        lon AS Lon,
+        speed_kph AS SpeedKph,
+        heading AS Heading,
+        battery_pct AS BatteryPct,
+        rssi_dbm AS RssiDbm,
+        buffer_depth AS BufferDepth
+    FROM readings
+    ORDER BY event_time DESC
+    LIMIT 100;
+    """;
+
+        await using var conn = await db.OpenConnectionAsync(ct);
+        var rows = await conn.QueryAsync<Reading>(new CommandDefinition(sql, cancellationToken: ct));
+
+        return rows.AsList();
     }
 }
