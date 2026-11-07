@@ -14,11 +14,13 @@ sim/
 │   ├── thermal.py       # cargo temp lags ambient + solar gain + door
 │   ├── ambient/         # AmbientProvider: simulated weather profiles (NOAA GHCN-D provider: stretch)
 │   ├── payload.py       # builds payloads matching contracts/*.schema.json
-│   ├── faults.py        # fault injector + modem toggle (Nov 4)
+│   ├── faults.py        # fault types and modem state; Truck.sample() applies them
 │   ├── ground_truth.py  # what really happened, for scoring evaluation runs
-│   ├── control_api.py   # sim-control API (FastAPI) on :8090 (Nov 4)
+│   ├── control.py       # applies outages, faults, and scenario steps in the main loop
+│   ├── scenario.py      # loads and validates scenarios/*.json
+│   ├── control_api.py   # sim-control API (FastAPI) on :8090
 │   └── watch.py         # `truck-watch`: per-truck stream health from the broker's side
-├── scenarios/           # scripted demo / evaluation scenarios (JSON)
+├── scenarios/           # scripted demo and evaluation scenarios (JSON)
 ├── data/noaa/           # prepared GHCN-D CSVs (stretch)
 ├── data/routes/         # route GeoJSON (stretch)
 ├── scripts/             # one-off data fetchers for NOAA and routes (stretch)
@@ -40,6 +42,13 @@ sim/
 5. On connect each truck publishes a retained `online` status. Its Last Will publishes
    `offline` if it vanishes, which the broker detects about 45 s later (1.5 × the 30 s
    keepalive). A clean shutdown (`docker stop`) publishes `offline` itself.
+
+A dropped link can take up to a keepalive (30 s) to show up as a disconnect. A PUBACK
+normally takes milliseconds, so one that is 5 s overdue counts as a stalled link: the
+uplink stops handing messages to paho, and they wait in the buffer. So at most about one
+reading per truck is sent before the stall is noticed. That reading arrives late with
+`buffered: false`, because paho re-sends it unchanged. To measure lateness exactly, use
+`received_at - event_time`, not the flag.
 
 Two rules in `uplink.py` matter if you change it:
 
@@ -78,6 +87,42 @@ count gaps from the first seq it saw.
 For check-ins, `bash scripts/demo.sh` (on the VPS, needs tmux) runs all of this in one
 split-screen tmux session: truck-watch, the ingest log and the database update live
 while a narrator pane walks through a network cut and restore.
+
+## Weather, outages, and scenarios
+
+`AMBIENT_PROFILE` sets the weather: `mild_day` (default), `summer_heat`, or `winter_freeze`.
+`mild_day` keeps cargo inside its limits. The other two can push any truck past a limit.
+
+The sim-control API is on `127.0.0.1:8090` on the VPS:
+
+```bash
+curl -s localhost:8090/trucks                              # modem, faults, backlog per truck
+curl -s -X POST localhost:8090/trucks/TRK-04/modem/offline # one truck loses coverage
+curl -s -X POST localhost:8090/trucks/TRK-04/modem/online
+curl -s -X POST "localhost:8090/trucks/TRK-07/faults/heat_soak?duration_s=3600"
+curl -s localhost:8090/scenarios
+curl -s -X POST localhost:8090/scenarios/one_truck_outage/run
+```
+
+Faults are `heat_soak`, `freeze`, `door_open`, `shock`, and `probe_failure`. Durations are
+simulated seconds. A per-truck outage publishes `offline` straight away, unlike a network
+cut, where the Last Will takes about 45 s.
+
+A scenario runs in one of two ways:
+
+- **In the running fleet (demos):** the `POST /scenarios/<name>/run` above. Steps start
+  from now at the current `SIM_SPEED`. The file's start time, seed, weather, and duration
+  don't apply.
+- **On its own (evaluation):** a fresh fleet at the scenario's start time, seed, and
+  weather, which exits when it finishes. Readings carry the scenario's dates, and the
+  run's ground truth lands in `logs/<scenario>-<time>/ground_truth.jsonl`. It uses the
+  same truck ids as the live fleet, so stop that first:
+
+  ```bash
+  docker compose stop truck-sim
+  docker compose run --rm -e SIM_SCENARIO=heat_soak_during_outage -e SIM_SPEED=60 truck-sim
+  docker compose start truck-sim
+  ```
 
 Settings come from environment variables; see the "Truck simulator" block in
 `../.env.example`.

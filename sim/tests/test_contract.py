@@ -10,6 +10,7 @@ import pytest
 
 from truck_sim import payload
 from truck_sim.ambient import SyntheticAmbient
+from truck_sim.faults import FaultType
 from truck_sim.truck import Truck
 
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
@@ -24,6 +25,17 @@ def _validate(instance: dict, schema_name: str) -> None:
     jsonschema.Draft202012Validator(
         schema, format_checker=jsonschema.Draft202012Validator.FORMAT_CHECKER
     ).validate(instance)
+
+
+def test_telemetry_with_a_failed_probe_and_no_signal_matches_schema() -> None:
+    truck = Truck("TRK-01", SyntheticAmbient(seed=1), random.Random(1), boot_id="b")
+    truck.inject(FaultType.PROBE_FAILURE, 600)
+    truck.modem.online = False
+    at = datetime(2026, 7, 12, 18, 0, tzinfo=UTC)
+    reading = truck.sample(at, timedelta(seconds=10))
+    assert reading["cargo_temp_c"][-1] is None
+    assert reading["rssi_dbm"] is None
+    _validate(reading, "telemetry.schema.json")
 
 
 @pytest.mark.parametrize("name", ["telemetry", "event", "status"])

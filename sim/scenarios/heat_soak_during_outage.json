@@ -2,15 +2,15 @@
   "name": "heat_soak_during_outage",
   "description": "Headline demo: TRK-07 parks in the sun and loses coverage; the excursion is detected retroactively after reconnect.",
   "seed": 560,
-  "ambient": { "provider": "synthetic", "tmin_c": 22.0, "tmax_c": 33.0 },
-  "start": "2026-07-12T14:00:00Z",
+  "ambient": { "provider": "synthetic", "profile": "summer_heat" },
+  "start": "2026-07-12T22:00:00Z",
   "duration_min": 240,
   "steps": [
     { "at_min": 30,  "truck": "TRK-07", "action": "park" },
     { "at_min": 35,  "truck": "TRK-07", "action": "modem", "state": "offline" },
-    { "at_min": 40,  "truck": "TRK-07", "action": "fault", "fault": "heat_soak", "duration_min": 60 },
-    { "at_min": 95,  "truck": "TRK-07", "action": "modem", "state": "online" },
-    { "at_min": 100, "truck": "TRK-07", "action": "drive" }
+    { "at_min": 40,  "truck": "TRK-07", "action": "fault", "fault": "heat_soak", "duration_min": 80 },
+    { "at_min": 125, "truck": "TRK-07", "action": "modem", "state": "online" },
+    { "at_min": 130, "truck": "TRK-07", "action": "drive" }
   ],
   "expect": {
     "TRK-07": { "excursions": ["heat"], "detection": "retroactive", "lost_readings": 0 }

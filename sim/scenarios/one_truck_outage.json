@@ -1,0 +1,15 @@
+{
+  "name": "one_truck_outage",
+  "description": "Short demo: TRK-04 loses coverage for two minutes while the rest of the fleet keeps reporting. Nothing is lost.",
+  "seed": 560,
+  "ambient": { "provider": "synthetic", "profile": "mild_day" },
+  "start": "2026-05-12T14:00:00Z",
+  "duration_min": 5,
+  "steps": [
+    { "at_min": 0.5, "truck": "TRK-04", "action": "modem", "state": "offline" },
+    { "at_min": 2.5, "truck": "TRK-04", "action": "modem", "state": "online" }
+  ],
+  "expect": {
+    "TRK-04": { "excursions": [], "lost_readings": 0 }
+  }
+}

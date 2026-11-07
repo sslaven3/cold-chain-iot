@@ -6,6 +6,11 @@ buffer only when the broker's PUBACK arrives. A dropped connection, a broker res
 a container restart therefore loses nothing; at worst a message is sent twice, which the
 cloud's idempotency key absorbs.
 
+A dropped link can take up to a keepalive to show up as a disconnect. PUBACKs normally
+take milliseconds, so pump() treats one overdue PUBACK as a stalled link and stops handing
+messages to paho. What paho already holds can't be changed, but everything sampled after
+the stall stays in the buffer and goes out correctly marked buffered=True.
+
 Threading: paho callbacks run on paho's network thread. They only touch in-memory state
 under a lock and hand PUBACKs to the main thread through a queue, so SQLite is used from
 the main thread only. The main thread never holds that lock while calling into paho:
@@ -24,6 +29,8 @@ from datetime import datetime
 from typing import Any, Protocol
 
 import paho.mqtt.client as mqtt
+from paho.mqtt.packettypes import PacketTypes
+from paho.mqtt.reasoncodes import ReasonCode
 
 from . import payload
 from .buffer import StoreAndForwardBuffer
@@ -48,7 +55,8 @@ class MqttClientLike(Protocol):
 
 class Uplink:
     def __init__(self, truck_id: str, buffer: StoreAndForwardBuffer,
-                 max_inflight: int = 100, resend_after_s: float = 60.0) -> None:
+                 max_inflight: int = 100, resend_after_s: float = 60.0,
+                 stall_after_s: float = 5.0) -> None:
         self.truck_id = truck_id
         self.buffer = buffer
         self.max_inflight = max_inflight
@@ -56,6 +64,7 @@ class Uplink:
         # (same message id, so the PUBACK still matches). If a message is still unacked
         # this long after it was sent or after the last reconnect, we send it again.
         self.resend_after_s = resend_after_s
+        self.stall_after_s = stall_after_s
         self.client: MqttClientLike | None = None
         self.boot_id: str | None = None   # included in status messages
         self.connected = False
@@ -89,6 +98,8 @@ class Uplink:
             return 0
         with self._lock:
             self._expire_unacked()
+            if self._stalled():
+                return 0
             room = self.max_inflight - len(self._sending)
             skip = self._sending.keys() | self._acking
         if room <= 0:
@@ -121,6 +132,11 @@ class Uplink:
             sent += 1
         self.published += sent
         return sent
+
+    def _stalled(self) -> bool:
+        """True if a PUBACK is overdue, so the link is probably down. Caller holds _lock."""
+        cutoff = time.monotonic() - self.stall_after_s
+        return any(t <= cutoff for t in self._sending.values())
 
     def _expire_unacked(self) -> None:
         """Give up waiting on paho for messages unacked too long; pump() re-sends them.
@@ -230,6 +246,22 @@ def connect(cfg: SimConfig, uplink: Uplink) -> mqtt.Client:
     client.connect_async(cfg.mqtt_host, cfg.mqtt_port, keepalive=cfg.mqtt_keepalive_s)
     client.loop_start()
     return client
+
+
+def modem_off(client: mqtt.Client) -> None:
+    """Drop one truck's link. The broker publishes its Last Will straight away.
+
+    Reason code 4 is "disconnect with will message". A plain disconnect would suppress the
+    will, and the truck would stay `online` for the whole outage. Main thread only.
+    """
+    client.disconnect(reasoncode=ReasonCode(PacketTypes.DISCONNECT, identifier=4))
+    client.loop_stop()
+
+
+def modem_on(cfg: SimConfig, client: mqtt.Client) -> None:
+    """Reconnect after modem_off(). paho re-sends what was in flight. Main thread only."""
+    client.connect_async(cfg.mqtt_host, cfg.mqtt_port, keepalive=cfg.mqtt_keepalive_s)
+    client.loop_start()
 
 
 def close(client: mqtt.Client, uplink: Uplink, timeout_s: float = 2.0) -> None:

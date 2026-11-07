@@ -190,6 +190,8 @@ services:
       SIM_SPEED: ${SIM_SPEED:-1}
       SIM_SEED: ${SIM_SEED:-560}
       AMBIENT_PROVIDER: ${AMBIENT_PROVIDER:-synthetic}
+      AMBIENT_PROFILE: ${AMBIENT_PROFILE:-mild_day}
+      SIM_SCENARIO: ${SIM_SCENARIO:-}
       TZ: UTC
     volumes:
       # store-and-forward buffers must survive container restarts
