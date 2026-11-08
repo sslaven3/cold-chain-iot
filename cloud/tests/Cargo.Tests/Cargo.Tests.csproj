@@ -12,11 +12,13 @@
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Cargo.Data\Cargo.Data.csproj" />
     <ProjectReference Include="..\..\src\Cargo.Ingest\Cargo.Ingest.csproj" />
+    <ProjectReference Include="..\..\src\Cargo.Api\Cargo.Api.csproj" />
   </ItemGroup>
 
   <!-- Shared contracts and migrations, so a change on either side fails these tests. -->
