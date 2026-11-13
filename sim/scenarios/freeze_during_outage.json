@@ -1,0 +1,18 @@
+{
+  "name": "freeze_during_outage",
+  "description": "TRK-03 parks in hard cold and loses coverage; the cargo freezes during the outage, so the excursion is detected retroactively after reconnect.",
+  "seed": 560,
+  "ambient": { "provider": "synthetic", "profile": "winter_freeze" },
+  "start": "2026-01-15T18:00:00Z",
+  "duration_min": 240,
+  "steps": [
+    { "at_min": 30,  "truck": "TRK-03", "action": "park" },
+    { "at_min": 35,  "truck": "TRK-03", "action": "modem", "state": "offline" },
+    { "at_min": 40,  "truck": "TRK-03", "action": "fault", "fault": "freeze", "duration_min": 120 },
+    { "at_min": 170, "truck": "TRK-03", "action": "modem", "state": "online" },
+    { "at_min": 175, "truck": "TRK-03", "action": "drive" }
+  ],
+  "expect": {
+    "TRK-03": { "excursions": ["freeze"], "detection": "retroactive", "lost_readings": 0 }
+  }
+}

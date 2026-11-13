@@ -11,6 +11,15 @@ from .base import AmbientSample
 # West Virginia is UTC-5 (EST) / UTC-4 (EDT); a fixed -5 h is close enough here.
 _LOCAL_OFFSET = timedelta(hours=-5)
 
+# Daily (low, high) in deg C, chosen against the 0.0 to 29.4 limits in product_profiles.
+# mild_day keeps cargo at about 4 to 28 even in a truck parked in full sun, because solar
+# gain adds up to 19 degrees (thermal.py). The other two push cargo past a limit.
+PROFILES: dict[str, tuple[float, float]] = {
+    "mild_day": (4.0, 10.0),
+    "summer_heat": (20.0, 30.0),
+    "winter_freeze": (-12.0, 1.0),
+}
+
 
 class SyntheticAmbient:
     def __init__(self, tmin_c: float = 18.0, tmax_c: float = 32.0, seed: int = 0,

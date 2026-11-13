@@ -55,6 +55,7 @@ class Mover:
     city: str
     state: MoveState = MoveState.PARKED
     timer_s: float = 0.0               # time left in PARKED / UNLOADING
+    held: bool = False                 # parked by a scenario until drive() is called
     destination: str | None = None
     cruise_kph: float = 0.0
     speed_kph: float = 0.0
@@ -71,11 +72,27 @@ class Mover:
 
     @property
     def parked(self) -> bool:
-        return self.state is not MoveState.DRIVING
+        return self.held or self.state is not MoveState.DRIVING
+
+    def park(self) -> list[str]:
+        """Stop where the truck is and stay until drive(). Returns device event types."""
+        events = ["door_close"] if self.door_open else []
+        self.state = MoveState.PARKED
+        self.speed_kph = 0.0
+        self.destination = None
+        self.held = True
+        return events
+
+    def drive(self) -> None:
+        """Release park(): the truck leaves for its next city on the following step."""
+        self.held = False
+        self.timer_s = 0.0
 
     def advance(self, dt_s: float) -> list[str]:
         """Move forward dt_s seconds. Returns device event types that happened."""
         events: list[str] = []
+        if self.held:
+            return events
         if self.state is MoveState.DRIVING:
             self._drive(dt_s, events)
         else:

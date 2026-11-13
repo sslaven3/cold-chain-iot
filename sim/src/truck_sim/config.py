@@ -23,6 +23,10 @@ class SimConfig:
     sim_speed: float = field(default_factory=lambda: float(_env("SIM_SPEED", "1")))
     seed: int = field(default_factory=lambda: int(_env("SIM_SEED", "560")))
     ambient_provider: str = field(default_factory=lambda: _env("AMBIENT_PROVIDER", "synthetic"))
+    ambient_profile: str = field(default_factory=lambda: _env("AMBIENT_PROFILE", "mild_day"))
+    # Name of a file in scenario_dir. Set, it runs that scenario once and exits.
+    scenario: str = field(default_factory=lambda: _env("SIM_SCENARIO", ""))
+    scenario_dir: str = field(default_factory=lambda: _env("SCENARIO_DIR", "scenarios"))
     sample_interval_s: float = 10.0
     buffer_dir: str = field(default_factory=lambda: _env("BUFFER_DIR", "./out/buffers"))
     log_dir: str = field(default_factory=lambda: _env("LOG_DIR", "./logs"))
