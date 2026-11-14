@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Cargo.Data.Models;
 
 /// <summary>
@@ -5,10 +7,30 @@ namespace Cargo.Data.Models;
 /// status is derived from departedAt and arrivedAt. carrierName and refrigerated are
 /// joined in (contracts/api-draft.md, "Derived fields").
 /// </summary>
-public sealed record ShipmentSummary;
+public sealed record Place(
+    string Name,
+    string? Zip,
+    double? Lat,
+    double? Lon);
 
-/// <summary>
-/// TODO (Nov 18, Leo): ShipmentSummary plus profile and excursions, per `ShipmentDetail`
-/// in web/src/api/types.ts. coverageGaps and reviews stay empty for now.
-/// </summary>
+public sealed record ShipmentSummary(
+    string ShipmentId,
+    string BatchId,
+    string BeerName,
+    string Brewer,
+    string ContainerType,
+    string CarrierId,
+    string CarrierName,
+    string TruckId,
+    bool Refrigerated,
+    Place Origin,
+    Place Destination,
+    DateTime? DepartedAt,
+    DateTime? ArrivedAt,
+    string Status,
+    string Verdict,
+    string[] FlagTypes,
+    DateTime? VerdictUpdatedAt,
+    string? ReviewOutcome);
+
 public sealed record ShipmentDetail;

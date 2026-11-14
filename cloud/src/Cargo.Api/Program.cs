@@ -22,6 +22,7 @@ app.MapHealthChecks("/api/health");
 var api = app.MapGroup("/api");
 api.MapTruckEndpoints();
 api.MapReadingEndpoints();
+api.MapShipmentEndpoints();
 
 app.MapHub<LiveHub>("/hubs/live");
 
