@@ -118,4 +118,115 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
         public DateTime? VerdictUpdatedAt { get; set; }
         public string? ReviewOutcome { get; set; }
     }
+
+
+    public async Task<ShipmentDetail?> GetByIdAsync(
+        string shipmentId,
+        CancellationToken ct)
+    {
+        const string sql = """
+        SELECT
+            s.shipment_id AS ShipmentId,
+            s.batch_id AS BatchId,
+            s.beer_name AS BeerName,
+            s.brewer AS Brewer,
+            s.container_type AS ContainerType,
+            s.carrier_id AS CarrierId,
+            c.name AS CarrierName,
+            s.truck_id AS TruckId,
+            t.refrigerated AS Refrigerated,
+            s.origin_name AS OriginName,
+            s.origin_zip AS OriginZip,
+            s.origin_lat AS OriginLat,
+            s.origin_lon AS OriginLon,
+            s.destination_name AS DestinationName,
+            s.destination_zip AS DestinationZip,
+            s.destination_lat AS DestinationLat,
+            s.destination_lon AS DestinationLon,
+            s.departed_at AS DepartedAt,
+            s.arrived_at AS ArrivedAt,
+            CASE
+                WHEN s.departed_at IS NULL THEN 'scheduled'
+                WHEN s.arrived_at IS NULL THEN 'in_transit'
+                ELSE 'arrived'
+            END AS Status,
+            s.verdict AS Verdict,
+            array_to_json(s.flag_types)::text AS FlagTypesJson,
+            s.verdict_updated_at AS VerdictUpdatedAt,
+            s.review_outcome AS ReviewOutcome
+        FROM shipments s
+        JOIN carriers c ON c.carrier_id = s.carrier_id
+        JOIN trucks t ON t.truck_id = s.truck_id
+        WHERE s.shipment_id = @ShipmentId;
+
+        SELECT
+            p.profile_id AS ProfileId,
+            p.name AS Name,
+            p.min_temp_c AS MinTempC,
+            p.max_temp_c AS MaxTempC,
+            p.allowed_minutes_out AS AllowedMinutesOut,
+            p.max_light_lux AS MaxLightLux,
+            p.max_shock_g AS MaxShockG
+        FROM product_profiles p
+        JOIN shipments s ON s.profile_id = p.profile_id
+        WHERE s.shipment_id = @ShipmentId;
+
+        SELECT
+            id AS Id,
+            excursion_type AS ExcursionType,
+            started_at AS StartedAt,
+            ended_at AS EndedAt,
+            peak_value AS PeakValue,
+            degree_minutes AS DegreeMinutes,
+            detected_at AS DetectedAt,
+            detection AS Detection,
+            data_completeness_pct AS DataCompletenessPct
+        FROM excursions
+        WHERE shipment_id = @ShipmentId
+        ORDER BY started_at;
+        """;
+
+        await using var conn = await db.OpenConnectionAsync(ct);
+
+        using var results = await conn.QueryMultipleAsync(
+            new CommandDefinition(
+                sql,
+                new { ShipmentId = shipmentId },
+                cancellationToken: ct));
+
+        var row = await results.ReadSingleOrDefaultAsync<ShipmentRow>();
+
+        if (row is null)
+            return null;
+
+        var profile = await results.ReadSingleAsync<ProductProfile>();
+        var excursions = (await results.ReadAsync<Excursion>()).AsList();
+
+        var summary = MapSummary(row);
+
+        return new ShipmentDetail(
+            summary.ShipmentId,
+            summary.BatchId,
+            summary.BeerName,
+            summary.Brewer,
+            summary.ContainerType,
+            summary.CarrierId,
+            summary.CarrierName,
+            summary.TruckId,
+            summary.Refrigerated,
+            summary.Origin,
+            summary.Destination,
+            summary.DepartedAt,
+            summary.ArrivedAt,
+            summary.Status,
+            summary.Verdict,
+            summary.FlagTypes,
+            summary.VerdictUpdatedAt,
+            summary.ReviewOutcome,
+            profile,
+            excursions,
+            [],
+            []);
+    }
+
 }

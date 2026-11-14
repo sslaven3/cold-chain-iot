@@ -30,6 +30,21 @@ public static class ShipmentEndpoints
         })
         .WithName("ListShipments");
 
+
+        shipments.MapGet("/{id}", async (
+            string id,
+            ShipmentRepository repo,
+            CancellationToken ct) =>
+        {
+            var shipment = await repo.GetByIdAsync(id, ct);
+
+            return shipment is null
+                ? Results.NotFound()
+                : Results.Ok(shipment);
+        })
+        .WithName("GetShipmentById");
+
+
         return api;
     }
 }

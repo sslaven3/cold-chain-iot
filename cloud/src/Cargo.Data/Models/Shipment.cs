@@ -33,4 +33,35 @@ public sealed record ShipmentSummary(
     DateTime? VerdictUpdatedAt,
     string? ReviewOutcome);
 
-public sealed record ShipmentDetail;
+public sealed record ProductProfile(
+    string ProfileId,
+    string Name,
+    float MinTempC,
+    float MaxTempC,
+    int AllowedMinutesOut,
+    float? MaxLightLux,
+    float? MaxShockG);
+
+public sealed record ShipmentDetail(
+    string ShipmentId,
+    string BatchId,
+    string BeerName,
+    string Brewer,
+    string ContainerType,
+    string CarrierId,
+    string CarrierName,
+    string TruckId,
+    bool Refrigerated,
+    Place Origin,
+    Place Destination,
+    DateTime? DepartedAt,
+    DateTime? ArrivedAt,
+    string Status,
+    string Verdict,
+    string[] FlagTypes,
+    DateTime? VerdictUpdatedAt,
+    string? ReviewOutcome,
+    ProductProfile Profile,
+    IReadOnlyList<Excursion> Excursions,
+    IReadOnlyList<object> CoverageGaps,
+    IReadOnlyList<object> Reviews);
