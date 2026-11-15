@@ -3,7 +3,7 @@ import {
   Tooltip, XAxis, YAxis,
 } from 'recharts'
 import type { BandState, CoverageGap, Excursion, ProductProfile, Timeline } from '../api/client'
-import { between, fmtTemp, fmtTime, tzLabel } from '../format'
+import { between, cToF, fmtF, fmtTemp, fmtTime, tzLabel } from '../format'
 
 const BAND_LABEL: Record<BandState, string> = {
   safe: 'Safe',
@@ -41,7 +41,9 @@ export default function TimelineChart({ timeline, profile, excursions, gaps, inT
     if (prev && t - prev.t > 120_000) {
       data.push({ t: prev.t + 60_000, cargoMax: null, cargoMin: null, ambient: null, buffered: false })
     }
-    data.push({ t, cargoMax: p.cargoMaxC, cargoMin: p.cargoMinC, ambient: p.ambientC, buffered: p.buffered })
+    // plotted in °F, like every temperature on the dashboard
+    data.push({ t, cargoMax: cToF(p.cargoMaxC), cargoMin: cToF(p.cargoMinC),
+      ambient: p.ambientC == null ? null : cToF(p.ambientC), buffered: p.buffered })
   }
 
   // a tick every 30 or 60 minutes, on the hour/half hour
@@ -50,10 +52,11 @@ export default function TimelineChart({ timeline, profile, excursions, gaps, inT
   for (let t = Math.ceil(from / step) * step; t <= to; t += step) ticks.push(t)
 
   const temps = data.flatMap((d) => [d.cargoMax, d.cargoMin, d.ambient]).filter((v): v is number => v != null)
-  const yMin = Math.floor(Math.min(profile.minTempC, ...temps) / 5) * 5 - 5
-  const yMax = Math.ceil(Math.max(profile.maxTempC, ...temps) / 5) * 5 + 5
+  const minF = cToF(profile.minTempC), maxF = cToF(profile.maxTempC)
+  const yMin = Math.floor(Math.min(minF, ...temps) / 5) * 5 - 5
+  const yMax = Math.ceil(Math.max(maxF, ...temps) / 5) * 5 + 5
 
-  const yStep = yMax - yMin > 40 ? 10 : 5
+  const yStep = yMax - yMin > 60 ? 20 : yMax - yMin > 30 ? 10 : 5
   const yTicks: number[] = []
   for (let v = Math.ceil(yMin / yStep) * yStep; v <= yMax; v += yStep) yTicks.push(v)
 
@@ -95,7 +98,7 @@ export default function TimelineChart({ timeline, profile, excursions, gaps, inT
             <XAxis dataKey="t" type="number" scale="time" domain={[from, to]} ticks={ticks}
               tickFormatter={fmtTime} stroke="var(--muted)" fontSize={12} />
             <YAxis width={Y_AXIS_WIDTH} domain={[yMin, yMax]} ticks={yTicks} stroke="var(--muted)" fontSize={12}
-              tickFormatter={(v: number) => `${v}°`} />
+              tickFormatter={(v: number) => `${v}°F`} />
 
             {gaps.map((g) => (
               <ReferenceArea key={`gap-${g.id}`} x1={ms(g.gapStartTime)} x2={g.gapEndTime ? ms(g.gapEndTime) : to}
@@ -107,10 +110,10 @@ export default function TimelineChart({ timeline, profile, excursions, gaps, inT
                 fill="var(--excursion)" fillOpacity={0.15} ifOverflow="hidden" />
             ))}
 
-            <ReferenceLine y={profile.maxTempC} stroke="var(--excursion)" strokeDasharray="4 3"
-              label={{ value: `max ${profile.maxTempC} °C`, position: 'insideTopRight', fill: 'var(--excursion)', fontSize: 11 }} />
-            <ReferenceLine y={profile.minTempC} stroke="var(--freeze)" strokeDasharray="4 3"
-              label={{ value: `min ${profile.minTempC} °C`, position: 'insideBottomRight', fill: 'var(--freeze)', fontSize: 11 }} />
+            <ReferenceLine y={maxF} stroke="var(--excursion)" strokeDasharray="4 3"
+              label={{ value: `max ${fmtTemp(profile.maxTempC)}`, position: 'insideTopRight', fill: 'var(--excursion)', fontSize: 11 }} />
+            <ReferenceLine y={minF} stroke="var(--freeze)" strokeDasharray="4 3"
+              label={{ value: `min ${fmtTemp(profile.minTempC)}`, position: 'insideBottomRight', fill: 'var(--freeze)', fontSize: 11 }} />
 
             <Line dataKey="ambient" name="Ambient" stroke="var(--muted)" strokeDasharray="5 4"
               dot={false} strokeWidth={1.5} isAnimationActive={false} />
@@ -121,7 +124,7 @@ export default function TimelineChart({ timeline, profile, excursions, gaps, inT
 
             <Tooltip
               labelFormatter={(t: number) => `${fmtTime(t)} ${tzLabel(t)}`}
-              formatter={(v: number, name: string) => [fmtTemp(v), name]}
+              formatter={(v: number, name: string) => [fmtF(v), name]}
               contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 6 }}
             />
           </ComposedChart>
