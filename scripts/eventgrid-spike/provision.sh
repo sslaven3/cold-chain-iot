@@ -11,7 +11,9 @@
 # as soon as the test is done.
 set -eu
 
-HERE=$(cd "$(dirname "$0")" && pwd)
+# On Git Bash, `pwd -W` gives E:/... instead of /e/..., which Windows
+# programs (python, az) can open even with path conversion turned off below.
+HERE=$(cd "$(dirname "$0")" && { pwd -W 2>/dev/null || pwd; })
 OUT="$HERE/out"
 CERTS="$OUT/certs"
 export MSYS_NO_PATHCONV=1
@@ -29,6 +31,8 @@ VALIDATION=${VALIDATION:-SubjectMatchesAuthenticationName}
 az account show --query name -o tsv >/dev/null || { echo "Run 'az login' first." >&2; exit 1; }
 
 echo "Resource group $RG, namespace $NS, region $LOCATION, validation $VALIDATION"
+# Save the name now so a rerun after a failure reuses the same namespace.
+printf 'RG=%s\nNS=%s\nLOCATION=%s\n' "$RG" "$NS" "$LOCATION" > "$OUT/spike.env"
 az group create -n "$RG" -l "$LOCATION" -o none
 
 az eventgrid namespace create -g "$RG" -n "$NS" -l "$LOCATION" \
