@@ -46,15 +46,19 @@ az eventgrid namespace update -g "$RG" -n "$NS" \
   || echo "WARN: couldn't set session limits; set them in the portal (Configuration) before running the test." >&2
 
 if [ "$VALIDATION" = "SubjectMatchesAuthenticationName" ]; then
-  # The CA must be uploaded as PEM inside a small JSON envelope.
+  # `az eventgrid namespace ca-certificate create --certificate <file>` gets a
+  # 400 ("must be in valid PEM format") even for a plain PEM file, so call the
+  # ARM API directly with the PEM text as encodedCertificate.
   python - "$CERTS/ca.crt" "$OUT/ca-cert.json" <<'EOF'
 import json, sys
 pem = open(sys.argv[1]).read().strip()
 json.dump({"properties": {"description": "cold-chain spike CA", "encodedCertificate": pem}},
           open(sys.argv[2], "w"))
 EOF
-  az eventgrid namespace ca-certificate create -g "$RG" --namespace-name "$NS" \
-    -n spike-ca --certificate "@$OUT/ca-cert.json" -o none
+  NS_ID=$(az eventgrid namespace show -g "$RG" -n "$NS" --query id -o tsv)
+  az rest --method put \
+    --url "https://management.azure.com${NS_ID}/caCertificates/spike-ca?api-version=2025-02-15" \
+    --body "@$OUT/ca-cert.json" -o none
 fi
 
 add_client() { # name role
