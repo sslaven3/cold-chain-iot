@@ -1,3 +1,4 @@
+using Cargo.Data.Excursions;
 using Cargo.Data.Models;
 using Cargo.Data.Telemetry;
 using Dapper;
@@ -185,4 +186,42 @@ public sealed class ReadingRepository(NpgsqlDataSource db)
 
         return rows.AsList();
     }
+
+
+    public async Task<IReadOnlyList<TemperatureSample>>
+        ListTemperatureSamplesByShipmentAsync(
+            string shipmentId,
+            CancellationToken ct)
+    {
+        const string sql = """
+        SELECT
+            event_time AS EventTime,
+            array_to_json(cargo_temp_c)::text AS CargoTempCJson
+        FROM shipment_readings
+        WHERE shipment_id = @ShipmentId
+        ORDER BY event_time ASC, truck_id, boot_id, seq;
+        """;
+
+        await using var conn = await db.OpenConnectionAsync(ct);
+
+        var rows = await conn.QueryAsync<TemperatureSampleRow>(
+            new CommandDefinition(
+                sql,
+                new { ShipmentId = shipmentId },
+                cancellationToken: ct));
+
+        return rows.Select(row => new TemperatureSample(
+            new DateTimeOffset(
+                DateTime.SpecifyKind(row.EventTime, DateTimeKind.Utc)),
+            System.Text.Json.JsonSerializer.Deserialize<double?[]>(
+                row.CargoTempCJson) ?? []
+        )).ToList();
+    }
+
+    private sealed class TemperatureSampleRow
+    {
+        public DateTime EventTime { get; set; }
+        public string CargoTempCJson { get; set; } = "[]";
+    }
+
 }

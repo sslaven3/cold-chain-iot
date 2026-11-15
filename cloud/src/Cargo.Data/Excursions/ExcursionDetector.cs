@@ -14,6 +14,112 @@ namespace Cargo.Data.Excursions;
 /// Minimum-duration limits and degree-minutes are stretch. The TODO in ProcessorWorker.cs
 /// predates the scope reduction, so section 5 wins where they differ.
 /// </summary>
+
+public sealed record TemperatureSample(
+    DateTimeOffset EventTime,
+    double?[] CargoTempC);
+
+public sealed record DetectedExcursion(
+    string ExcursionType,
+    DateTimeOffset StartedAt,
+    DateTimeOffset? EndedAt,
+    DateTimeOffset LastObservedAt,
+    double PeakValue);
+
 public sealed class ExcursionDetector
 {
+    public IReadOnlyList<DetectedExcursion> Detect(
+        IEnumerable<TemperatureSample> samples,
+        double minTempC,
+        double maxTempC)
+    {
+        if (minTempC >= maxTempC)
+            throw new ArgumentException(
+                "Minimum temperature must be below maximum temperature.");
+
+        var ordered = samples.OrderBy(s => s.EventTime).ToList();
+        var excursions = new List<DetectedExcursion>();
+
+        DetectType(
+            ordered,
+            "heat",
+            temp => temp > maxTempC,
+            Math.Max,
+            excursions);
+
+        DetectType(
+            ordered,
+            "freeze",
+            temp => temp < minTempC,
+            Math.Min,
+            excursions);
+
+        return excursions
+            .OrderBy(e => e.StartedAt)
+            .ThenBy(e => e.ExcursionType)
+            .ToList();
+    }
+
+    private static void DetectType(
+        IReadOnlyList<TemperatureSample> samples,
+        string type,
+        Func<double, bool> isViolation,
+        Func<double, double, double> selectPeak,
+        List<DetectedExcursion> results)
+    {
+        DateTimeOffset? start = null;
+        DateTimeOffset lastViolation = default;
+        double peak = 0;
+
+        foreach (var sample in samples)
+        {
+            var violatingTemperatures = sample.CargoTempC
+                .Where(t => t.HasValue && isViolation(t.Value))
+                .Select(t => t!.Value)
+                .ToArray();
+
+            if (violatingTemperatures.Length > 0)
+            {
+                double samplePeak = violatingTemperatures
+                    .Aggregate(selectPeak);
+
+                if (start is null)
+                {
+                    start = sample.EventTime;
+                    peak = samplePeak;
+                }
+                else
+                {
+                    peak = selectPeak(peak, samplePeak);
+                }
+
+                lastViolation = sample.EventTime;
+            }
+            else if (start.HasValue)
+            {
+                // End at the last confirmed violating sample.
+                // A missing probe does not establish a safe condition.
+                results.Add(new DetectedExcursion(
+                    type,
+                    start.Value,
+                    lastViolation,
+                    lastViolation,
+                    peak));
+
+                start = null;
+            }
+        }
+
+        // Violation is still ongoing at the end of available data.
+        if (start.HasValue)
+        {
+            results.Add(new DetectedExcursion(
+                type,
+                start.Value,
+                null,
+                lastViolation,
+                peak));
+        }
+    }
 }
+

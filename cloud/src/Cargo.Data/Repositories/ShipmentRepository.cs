@@ -183,6 +183,7 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
             data_completeness_pct AS DataCompletenessPct
         FROM excursions
         WHERE shipment_id = @ShipmentId
+        AND is_current = TRUE
         ORDER BY started_at;
         """;
 
