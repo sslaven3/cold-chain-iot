@@ -11,6 +11,21 @@ A throwaway test that answers the open questions in `docs/azure-deployment-plan.
 | T5 | Can two ingest sessions share one identity and a `$share` subscription? | That's the fix for T3: a second replica keeps receiving during a restart. |
 | T6 | Is a truck stopped from publishing to another truck's topics? | Same rule as `infra/mosquitto/acl`, for the security write-up. |
 
+## Results (2026-11-15, East US)
+
+Event Grid passed everything we rely on, so the plan switched to it. See `docs/azure-deployment-plan.md`.
+
+```
+T1  PASS  new wildcard subscriber got the retained status (retain flag set)
+T2  PASS  Last Will delivered live and kept as the retained status
+T4  INFO  asked for 86400 s; broker granted 28800
+T3  INFO  published 150 (150 acked) while ingest was offline; session present on reconnect: True; delivered 150 (seq 0-149)
+T5  PASS  20 published; session A got 11, session B got 9
+T6  PASS  denied (PUBACK reason 135, disconnected=False)
+```
+
+The run used the default `SubjectMatchesAuthenticationName` validation with the uploaded CA, and the session limits set by `provision.sh` worked without changes in the portal.
+
 ## Run it
 
 Needs the Azure CLI 2.53.1 or newer (`winget install Microsoft.AzureCLI`), then `az login`. Run the commands from the repo root in Git Bash.
@@ -41,10 +56,10 @@ The namespace is billed for every hour it exists, so run `teardown.sh` right aft
 
 ## If provisioning fails
 
-These scripts were checked locally but haven't been run against Azure yet. Three steps rely on details the Microsoft docs don't fully spell out:
+`provision.sh` saves the namespace name in `out/spike.env` before creating anything, so rerunning it after a failure reuses the same namespace.
 
 - **Session limits** (`maximumClientSessionsPerAuthenticationName`, `maximumSessionExpiryInHours`): a failure there is only a warning. Set them in the portal under the namespace's Configuration page, then run the test.
-- **CA upload**: the docs disagree on the `--certificate` format. If it fails, upload `out/certs/ca.crt` in the portal under "CA certificates", named `spike-ca`, and rerun `provision.sh`.
+- **CA upload**: `az eventgrid namespace ca-certificate create --certificate <file>` returned 400 ("must be in valid PEM format") for a valid PEM file, so the script uploads the CA with `az rest` against the ARM API instead. If that fails, upload `out/certs/ca.crt` in the portal under "CA certificates", named `spike-ca`, and rerun `provision.sh`.
 - **Certificate matching**: if clients can't connect with `SubjectMatchesAuthenticationName`, tear down and rerun with per-certificate thumbprints, which skip the CA:
 
 ```bash
