@@ -2,8 +2,11 @@
 # Live split-screen demo of the pipeline for check-ins. Run it on the VPS from the
 # project folder (needs tmux: sudo dnf install -y tmux):
 #   bash scripts/demo.sh
-# Four panes update live while the narrator pane (bottom right) walks through six
+# Four panes update live while the narrator pane (bottom right) walks through the
 # steps; press Enter to advance. The last step closes the session.
+# The outage takes one truck offline with the simulator's control API (its modem),
+# while the rest keep reporting. DEMO_OUTAGE=fleet cuts every truck's network instead.
+# DEMO_TRUCK picks the truck (default TRK-04).
 #   ┌──────────────────────────┬──────────────────────────┐
 #   │ truck-watch (broker side)│ cargo-ingest log         │
 #   ├──────────────────────────┼──────────────────────────┤
@@ -19,6 +22,14 @@ SESSION=cold-chain-demo
 SELF="$PWD/scripts/demo.sh"
 WATCH_CTR=cold-chain-demo-watch
 TZ_SHOW=America/New_York
+CONTROL=http://127.0.0.1:8090     # simulator control API, localhost only
+STEPS=7
+# A reading counts as late if it reached the database more than this many seconds
+# after it was measured. Live readings take well under a second; trucks send every 10 s.
+LATE_S=15
+TRUCK=${DEMO_TRUCK:-TRK-04}
+FLEET=0
+[ "${DEMO_OUTAGE:-truck}" = fleet ] && FLEET=1
 
 [ -f .env ] || { echo ".env not found: run this from the project folder on the VPS" >&2; exit 1; }
 set -a; . ./.env; set +a
@@ -71,10 +82,10 @@ pane_ingest() {
 pane_db() {
   local start=${DEMO_START:?}
   while true; do
-    out=$(psql_q -v start="$start" -v tz="$TZ_SHOW" <<'SQL' 2>&1
+    out=$(psql_q -v start="$start" -v tz="$TZ_SHOW" -v late="$LATE_S" <<'SQL' 2>&1
 SELECT truck_id AS truck,
        count(*) AS rows,
-       count(*) FILTER (WHERE buffered) AS buffered,
+       count(*) FILTER (WHERE received_at - event_time > make_interval(secs => :late)) AS late,
        to_char(max(event_time) AT TIME ZONE :'tz', 'HH24:MI:SS') AS last_reading,
        round(extract(epoch FROM max(received_at - event_time)))::int AS max_late_s
 FROM readings
@@ -100,14 +111,14 @@ B=$'\033[1m' DIM=$'\033[2m' CYAN=$'\033[36m' OFF=$'\033[0m'
 CUT=0
 
 step() {
-  printf '\033[H\033[2J%s%sStep %s of 6: %s%s\n\n' "$B" "$CYAN" "$1" "$2" "$OFF"
+  printf '\033[H\033[2J%s%sStep %s of %s: %s%s\n\n' "$B" "$CYAN" "$1" "$STEPS" "$2" "$OFF"
 }
 say() { printf '%s\n' "$@"; echo; }
 run() { printf '%s$ %s%s\n' "$DIM" "$*" "$OFF"; "$@" || true; echo; }
 # psql only fills in :'var' for SQL read from stdin, not from -c.
 sql() {
   printf '%s%s%s\n' "$DIM" "$1" "$OFF"
-  psql_q -v tz="$TZ_SHOW" -v start="${DEMO_START:?}" <<<"$1" || true
+  psql_q -v tz="$TZ_SHOW" -v start="${DEMO_START:?}" -v late="$LATE_S" <<<"$1" || true
   echo
 }
 next() { read -r -p "${B}Enter${OFF} to $1 " _ </dev/tty; }
@@ -117,9 +128,33 @@ countdown() {
   printf '\r%-60s\n' "$2 done."
 }
 pretty_json() { python3 -m json.tool 2>/dev/null || cat; }
+api() {
+  printf '%s$ curl https://%s/api%s%s\n' "$DIM" "$DOMAIN" "$1" "$OFF"
+  curl -sk --max-time 10 "https://$DOMAIN/api$1" | pretty_json | head -n "${2:-20}" || true
+  echo
+}
+modem() {
+  printf '%s$ curl -X POST %s/trucks/%s/modem/%s%s\n' "$DIM" "$CONTROL" "$TRUCK" "$1" "$OFF"
+  curl -s --max-time 10 -X POST "$CONTROL/trucks/$TRUCK/modem/$1" || true
+  echo; echo
+}
+
+OUTAGE_AT=0   # epoch seconds when the outage started
+outage_start() {
+  OUTAGE_AT=$(date +%s)
+  if [ "$FLEET" = 1 ]; then run sh scripts/outage.sh cut; else modem offline; fi
+  CUT=1
+}
+outage_end() {
+  if [ "$FLEET" = 1 ]; then run sh scripts/outage.sh restore; else modem online; fi
+  CUT=0
+}
 
 cleanup() {
-  if [ "$CUT" = 1 ]; then sh scripts/outage.sh restore || true; fi
+  if [ "$CUT" = 1 ]; then
+    if [ "$FLEET" = 1 ]; then sh scripts/outage.sh restore || true
+    else curl -s --max-time 10 -X POST "$CONTROL/trucks/$TRUCK/modem/online" >/dev/null || true; fi
+  fi
   docker rm -f "$WATCH_CTR" >/dev/null 2>&1 || true
 }
 
@@ -150,39 +185,60 @@ pane_narrate() {
   step 3 "Every reading lands in the database"
   sql "SELECT truck_id, seq,
        to_char(event_time AT TIME ZONE :'tz', 'HH24:MI:SS') AS measured,
-       cargo_temp_c, buffered
+       cargo_temp_c,
+       round(extract(epoch FROM received_at - event_time)::numeric, 1) AS late_s
 FROM readings ORDER BY received_at DESC LIMIT 5;"
   say "Watch the rows climb in the bottom-left pane as readings arrive."
-  next "cut the trucks' network"
+  if [ "$FLEET" = 1 ]; then next "cut every truck's network"; else next "take $TRUCK offline"; fi
 
-  step 4 "Cut the trucks' network"
-  run sh scripts/outage.sh cut
-  CUT=1
-  say "The trucks keep measuring and save every reading in their own SQLite" \
-      "buffer. Nothing reaches the broker, so the database rows stop growing." \
-      "After about 45 seconds the broker marks every truck offline (its Last Will)."
+  if [ "$FLEET" = 1 ]; then
+    step 4 "Cut every truck's network"
+    outage_start
+    say "All ${NUM_TRUCKS:-12} trucks lose their connection at once. They keep measuring and save" \
+        "every reading in their own SQLite buffer. Nothing reaches the broker, so the" \
+        "database rows stop growing. After about 45 seconds the broker marks every" \
+        "truck offline (its Last Will)."
+  else
+    step 4 "$TRUCK loses signal"
+    outage_start
+    say "The simulator turns off $TRUCK's modem. The truck keeps measuring and saves" \
+        "every reading in its own SQLite buffer. The broker publishes its Last Will" \
+        "right away, so truck-watch shows $TRUCK offline while the other trucks keep" \
+        "reporting." \
+        "" \
+        "On the dashboard (https://$DOMAIN), the Trucks page shows $TRUCK as Silent" \
+        "after 30 seconds. Silent is amber, never green: no data is not safe."
+  fi
   countdown 60 "Outage"
-  next "restore the network"
+  next "bring the signal back"
 
-  step 5 "Restore the network"
-  run sh scripts/outage.sh restore
-  CUT=0
-  say "The trucks reconnect and replay their buffers, oldest first. Watch" \
-      "'buffered' rise in truck-watch and in the database, while gaps and" \
-      "dups stay at 0."
+  step 5 "The signal comes back"
+  outage_end
+  say "Reconnected trucks replay their buffers, oldest first. Watch 'buffered'" \
+      "rise in truck-watch and 'late' in the database pane, while gaps and dups" \
+      "stay at 0. The dashboard shows Catching up, then Reporting."
   countdown 30 "Replay"
   next "check the results"
 
   step 6 "Nothing lost, nothing stored twice"
   sql "SELECT count(*) AS readings,
-       count(*) FILTER (WHERE buffered) AS arrived_late,
+       count(*) FILTER (WHERE received_at - event_time > make_interval(secs => :late)) AS arrived_late,
        count(*) - count(DISTINCT (truck_id, boot_id, seq)) AS duplicate_rows
 FROM readings WHERE received_at >= :'start';"
-  printf '%s$ curl https://%s/api/trucks%s\n' "$DIM" "$DOMAIN" "$OFF"
-  curl -sk --max-time 10 "https://$DOMAIN/api/trucks" | pretty_json | head -n 20 || true
-  echo
-  say "truck-watch shows 0 gaps (nothing lost) and the database shows 0" \
-      "duplicate rows (nothing stored twice). The API serves the stored data."
+  say "arrived_late counts readings that reached the database more than ${LATE_S} s" \
+      "after they were measured: the ones saved during the outage. truck-watch" \
+      "shows 0 gaps (nothing lost), and the database shows 0 duplicate rows."
+  next "read it back through the API"
+
+  step 7 "The API and dashboard serve the stored data"
+  # Readings measured during the outage: newest first, up to 30 s after it began.
+  api "/readings?truckId=$TRUCK&to=$(date -u -d "@$((OUTAGE_AT + 30))" +%Y-%m-%dT%H:%M:%SZ)&limit=2" 52
+  say "Two readings $TRUCK measured during the outage. eventTime is when it measured" \
+      "them and receivedAt is when they were stored, about a minute later, after" \
+      "the signal came back. The dashboard's charts are built from this endpoint." \
+      "" \
+      "On the dashboard, open Shipments and pick one to see its temperature chart" \
+      "in °F, its excursions, and any No Data periods."
   next "end the demo"
   cleanup
   tmux kill-session -t "$SESSION"
@@ -200,7 +256,10 @@ launch() {
     sleep 2
   fi
 
-  local env="DEMO_START=$(date -u +%Y-%m-%dT%H:%M:%SZ) DEMO_INGEST_RAW=${DEMO_INGEST_RAW:-0}"
+  # Panes start in tmux's environment, not this shell's, so settings are passed here.
+  local env
+  env="DEMO_START=$(date -u +%Y-%m-%dT%H:%M:%SZ) DEMO_INGEST_RAW=${DEMO_INGEST_RAW:-0}"
+  env+=" DEMO_TRUCK=$TRUCK DEMO_OUTAGE=${DEMO_OUTAGE:-truck}"
   local watch ingest db narrator
   # Pane ids, not indexes or "the current pane", so titles land on the right pane.
   watch=$(tmux new-session -d -P -F '#{pane_id}' -s "$SESSION" -x "$(tput cols)" -y "$(tput lines)" \
