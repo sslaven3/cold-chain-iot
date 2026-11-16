@@ -2,15 +2,19 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
 
 namespace Cargo.Tests;
 
-public sealed class ShipmentEndpointTests
+[Trait("Category", "Integration")]
+public sealed class ShipmentEndpointTests(SeededDatabase db)
+    : IClassFixture<SeededDatabase>
 {
     [Fact]
     public async Task GetShipments_ReturnsOk()
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync("/api/shipments/");
@@ -21,7 +25,7 @@ public sealed class ShipmentEndpointTests
     [Fact]
     public async Task GetShipment_UnknownId_ReturnsNotFound()
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync(
@@ -33,7 +37,7 @@ public sealed class ShipmentEndpointTests
     [Fact]
     public async Task GetShipment_ExistingId_ReturnsCompleteDetail()
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync("/api/shipments/SHIP-0003");
@@ -67,5 +71,22 @@ public sealed class ShipmentEndpointTests
 
         Assert.True(
             firstExcursion.GetProperty("peakValue").GetDouble() < 0);
+    }
+
+    private WebApplicationFactory<Program> CreateFactory()
+    {
+        return new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder =>
+            {
+                builder.ConfigureAppConfiguration((_, config) =>
+                {
+                    config.AddInMemoryCollection(
+                        new Dictionary<string, string?>
+                        {
+                            ["ConnectionStrings:Postgres"] =
+                                db.ConnectionString
+                        });
+                });
+            });
     }
 }

@@ -14,6 +14,7 @@ public sealed class SeededDatabase : IAsyncLifetime
         new PostgreSqlBuilder("timescale/timescaledb:2.17.2-pg16").Build();
 
     public NpgsqlConnection Connection { get; private set; } = null!;
+    public string ConnectionString => _db.GetConnectionString();
 
     public async ValueTask InitializeAsync()
     {
