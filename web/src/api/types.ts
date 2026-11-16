@@ -152,7 +152,8 @@ export interface Reading {
   /** receivedAt - eventTime is delivery lateness */
   receivedAt: string
   buffered: boolean
-  cargoTempC: number[]
+  /** one value per probe; null when a probe has failed */
+  cargoTempC: (number | null)[]
   ambientTempC: number | null
   humidityPct: number | null
   lightLux: number | null

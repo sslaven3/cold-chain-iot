@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, type ShipmentSummary, type Verdict } from '../api/client'
 import { FlagChips, VerdictBadge } from '../components/Badges'
-import { fmtDateTime, statusLabel, tzLabel } from '../format'
+import { fmtDateTime, statusLabel } from '../format'
 
 const VERDICTS: Verdict[] = [
   'Flagged', 'Flagged + Incomplete', 'Incomplete / Unable to Verify', 'Not Flagged', 'Pending',
@@ -83,7 +83,7 @@ export default function Shipments() {
                   <th>Beer</th>
                   <th>Route</th>
                   <th>Truck</th>
-                  <th>Departed ({tzLabel()})</th>
+                  <th>Departed (ET)</th>
                   <th>Status</th>
                   <th>Verdict</th>
                   <th>Flags</th>

@@ -22,6 +22,7 @@ export const tzLabel = (t: string | number = Date.now()) =>
 export function fmtDuration(ms: number) {
   const min = Math.round(ms / 60_000)
   if (min < 60) return `${min} min`
+  if (min >= 48 * 60) return `${Math.round(min / (24 * 60))} days`
   const h = Math.floor(min / 60), m = min % 60
   return m ? `${h} h ${m} min` : `${h} h`
 }
@@ -29,6 +30,14 @@ export function fmtDuration(ms: number) {
 export const between = (from: string, to: string) =>
   fmtDuration(new Date(to).getTime() - new Date(from).getTime())
 
-export const fmtTemp = (c: number | null | undefined) => (c == null ? '—' : `${c.toFixed(1)} °C`)
+// The API speaks °C; the dashboard shows °F. Every temperature goes through these.
+export const cToF = (c: number) => (c * 9) / 5 + 32
+
+/** a temperature difference, such as degree-minutes: no +32 offset */
+export const deltaCToF = (c: number) => (c * 9) / 5
+
+export const fmtF = (f: number | null | undefined) => (f == null ? '—' : `${f.toFixed(1)} °F`)
+
+export const fmtTemp = (c: number | null | undefined) => (c == null ? '—' : fmtF(cToF(c)))
 
 export const statusLabel = { scheduled: 'Scheduled', in_transit: 'In transit', arrived: 'Arrived' }

@@ -1,33 +1,63 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api, type Alert, type ShipmentDetail as Detail, type Timeline } from '../api/client'
+import { api, usingMocks, type Excursion, type ShipmentDetail as Detail, type Timeline } from '../api/client'
 import { FlagChips, VerdictBadge } from '../components/Badges'
 import TimelineChart from '../components/TimelineChart'
-import { between, fmtDateTime, statusLabel, tzLabel } from '../format'
+import { between, deltaCToF, fmtDateTime, fmtTemp, statusLabel, tzLabel } from '../format'
+import { buildTimeline, noDataPeriods } from '../timeline'
 
-// TODO (Nov 18): incident replay, review form, CSV/PDF export.
+// While a shipment is in transit, new readings keep arriving.
+const REFRESH_MS = 30_000
+
+async function load(id: string): Promise<{ shipment: Detail; timeline: Timeline }> {
+  const shipment = await api.shipment(id)
+  // Mock mode has a ready-made timeline per shipment (it has few mock readings).
+  const timeline = usingMocks
+    ? await api.timeline(id)
+    : buildTimeline(shipment, await api.shipmentReadings(id))
+  return { shipment, timeline }
+}
+
+const peak = (e: Excursion) =>
+  e.excursionType === 'light' ? `${e.peakValue} lux`
+    : e.excursionType === 'shock' ? `${e.peakValue} g`
+      : fmtTemp(e.peakValue)
+
 export default function ShipmentDetail() {
   const { id = '' } = useParams()
-  const [data, setData] = useState<{ shipment: Detail; timeline: Timeline; alerts: Alert[] } | null>(null)
+  const [data, setData] = useState<{ shipment: Detail; timeline: Timeline } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
     setData(null)
     setError(null)
-    Promise.all([api.shipment(id), api.timeline(id), api.alerts({ shipmentId: id })])
-      .then(([shipment, timeline, alerts]) => setData({ shipment, timeline, alerts }))
-      .catch((e: Error) => setError(e.message))
+    const refresh = () =>
+      load(id)
+        .then((d) => {
+          if (cancelled) return
+          setData(d)
+          setError(null)
+          if (d.shipment.status === 'in_transit') timer = setTimeout(refresh, REFRESH_MS)
+        })
+        .catch((e: Error) => { if (!cancelled) setError(e.message) })
+    refresh()
+    return () => { cancelled = true; clearTimeout(timer) }
   }, [id])
 
-  if (error) return <section><Back /><p className="error">Couldn't load {id}: {error}</p></section>
+  if (error && !data) return <section><Back /><p className="error">Couldn't load {id}: {error}</p></section>
   if (!data) return <section><Back /><p className="muted">Loading {id}…</p></section>
 
-  const { shipment: s, timeline, alerts } = data
-  const unit = (type: string) => (type === 'light' ? ' lux' : type === 'shock' ? ' g' : ' °C')
+  const { shipment: s, timeline } = data
+  const noData = noDataPeriods(timeline)
+  // EDT or EST as of this trip, not as of today
+  const tz = tzLabel(s.departedAt ?? undefined)
 
   return (
     <section className="detail">
       <Back />
+      {error && <p className="error">Refresh failed: {error}. Showing the last data loaded.</p>}
       <header className="detail-head">
         <div>
           <h1>{s.beerName} <span className="muted">{s.shipmentId}</span></h1>
@@ -46,15 +76,15 @@ export default function ShipmentDetail() {
           <dt>Truck</dt>
           <dd>{s.truckId} · {s.carrierName}{s.refrigerated && <span className="chip reefer">reefer</span>}</dd>
         </div>
-        <div><dt>Departed ({tzLabel()})</dt><dd>{fmtDateTime(s.departedAt)}</dd></div>
+        <div><dt>Departed ({tz})</dt><dd>{fmtDateTime(s.departedAt)}</dd></div>
         <div>
-          <dt>{s.status === 'arrived' ? `Arrived (${tzLabel()})` : 'Status'}</dt>
+          <dt>{s.status === 'arrived' ? `Arrived (${tz})` : 'Status'}</dt>
           <dd>{s.status === 'arrived' ? fmtDateTime(s.arrivedAt) : statusLabel[s.status]}</dd>
         </div>
         <div>
           <dt>Limits ({s.profile.name})</dt>
           <dd>
-            {s.profile.minTempC}–{s.profile.maxTempC} °C, {s.profile.allowedMinutesOut} min allowed outside
+            {fmtTemp(s.profile.minTempC)} to {fmtTemp(s.profile.maxTempC)}
             {s.profile.maxLightLux != null && `, light ≤ ${s.profile.maxLightLux} lux`}
             {s.profile.maxShockG != null && `, shock ≤ ${s.profile.maxShockG} g`}
           </dd>
@@ -69,12 +99,12 @@ export default function ShipmentDetail() {
 
       <div className="card">
         <h2>Excursions</h2>
-        {s.excursions.length === 0 ? <p className="muted">None.</p> : (
+        {s.excursions.length === 0 ? <p className="muted">None found.</p> : (
           <div className="table-wrap">
             <table className="data">
               <thead>
                 <tr>
-                  <th>Type</th><th>Started</th><th>Lasted</th><th>Peak</th><th>Degree-min</th>
+                  <th>Type</th><th>Started ({tz})</th><th>Lasted</th><th>Peak</th><th>Degree-min</th>
                   <th>Found</th><th>Data complete</th>
                 </tr>
               </thead>
@@ -84,8 +114,10 @@ export default function ShipmentDetail() {
                     <td><FlagChips flags={[e.excursionType]} /></td>
                     <td className="nowrap">{fmtDateTime(e.startedAt)}</td>
                     <td className="nowrap">{e.endedAt ? between(e.startedAt, e.endedAt) : 'ongoing'}</td>
-                    <td className="nowrap">{e.peakValue}{unit(e.excursionType)}</td>
-                    <td>{e.degreeMinutes ?? '—'}</td>
+                    <td className="nowrap">{peak(e)}</td>
+                    <td className="nowrap">
+                      {e.degreeMinutes == null ? '—' : `${deltaCToF(e.degreeMinutes).toFixed(0)} °F·min`}
+                    </td>
                     <td>
                       {e.detection === 'retroactive'
                         ? <span className="chip retro" title="Found only after buffered readings arrived">retroactive</span>
@@ -101,59 +133,20 @@ export default function ShipmentDetail() {
         )}
       </div>
 
-      <div className="two-col">
-        <div className="card">
-          <h2>Coverage gaps</h2>
-          {s.coverageGaps.length === 0 ? <p className="muted">No missing readings.</p> : (
-            <ul className="plain">
-              {s.coverageGaps.map((g) => (
-                <li key={g.id}>
-                  <span className={`chip gap-${g.state}`}>{g.state}</span>{' '}
-                  {fmtDateTime(g.gapStartTime)}
-                  {g.gapEndTime && <> – {fmtDateTime(g.gapEndTime)} ({between(g.gapStartTime, g.gapEndTime)})</>}
-                  <div className="sub">
-                    seq {g.seqFrom}–{g.seqTo} ({g.seqTo - g.seqFrom + 1} messages)
-                    {g.state === 'lost' && ' never arrived, so the verdict is Incomplete'}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <div className="card">
-          <h2>Alerts</h2>
-          {alerts.length === 0 ? <p className="muted">None.</p> : (
-            <ul className="plain">
-              {alerts.map((a) => (
-                <li key={a.id}>
-                  <span className={`chip sev-${a.severity}`}>{a.severity}</span>{' '}
-                  {a.retroactive && <span className="chip retro">retroactive</span>}{' '}
-                  {a.message}
-                  <div className="sub">
-                    {fmtDateTime(a.raisedAt)}
-                    {a.acknowledgedAt ? ` · acknowledged by ${a.acknowledgedBy}` : ' · not acknowledged'}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>
-
       <div className="card">
-        <h2>Reviews</h2>
-        {s.reviews.length === 0 ? <p className="muted">Not reviewed yet.</p> : (
-          <ul className="plain">
-            {s.reviews.map((r) => (
-              <li key={r.id}>
-                <strong>{r.outcome}</strong> by {r.reviewer}
-                <span className="sub"> · {fmtDateTime(r.createdAt)}</span>
-                {r.notes && <div>{r.notes}</div>}
-              </li>
-            ))}
-          </ul>
-        )}
+        <h2>No Data periods</h2>
+        {timeline.from == null ? <p className="muted">Not departed yet.</p>
+          : noData.length === 0 ? <p className="muted">Readings cover every {timeline.bucketMinutes}-minute period.</p> : (
+            <ul className="plain">
+              {noData.map((g) => (
+                <li key={g.start}>
+                  <span className="chip gap-lost">No Data</span>{' '}
+                  {fmtDateTime(g.start)} – {fmtDateTime(g.end)} ({between(g.start, g.end)})
+                  <div className="sub">No readings stored for this period, so it is not counted as safe.</div>
+                </li>
+              ))}
+            </ul>
+          )}
       </div>
     </section>
   )

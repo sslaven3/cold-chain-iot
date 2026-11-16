@@ -187,7 +187,6 @@ public sealed class ReadingRepository(NpgsqlDataSource db)
         return rows.AsList();
     }
 
-
     public async Task<IReadOnlyList<TemperatureSample>>
         ListTemperatureSamplesByShipmentAsync(
             string shipmentId,
@@ -223,5 +222,4 @@ public sealed class ReadingRepository(NpgsqlDataSource db)
         public DateTime EventTime { get; set; }
         public string CargoTempCJson { get; set; } = "[]";
     }
-
 }
