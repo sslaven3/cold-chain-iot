@@ -144,22 +144,96 @@ public class ExcursionDetectorTests
     }
 
     [Fact]
-    public void NullProbe_DoesNotCountAsSafe()
+    public void NullProbe_DoesNotEndExcursion()
     {
         var samples = new[]
         {
         Sample(0, 31),
-        Sample(1, (double?)null),
-        Sample(2, 32)
+        new TemperatureSample(
+            Sample(0, 31).EventTime.AddSeconds(10),
+            [null]),
+        new TemperatureSample(
+            Sample(0, 31).EventTime.AddSeconds(20),
+            [32])
+    };
+
+        var result = detector.Detect(samples, 0, 29.4);
+
+        var excursion = Assert.Single(result);
+
+        Assert.Equal("heat", excursion.ExcursionType);
+        Assert.Equal(samples[0].EventTime, excursion.StartedAt);
+        Assert.Equal(samples[2].EventTime, excursion.LastObservedAt);
+        Assert.Equal(32, excursion.PeakValue);
+        Assert.Null(excursion.EndedAt);
+    }
+
+    [Fact]
+    public void GapGreaterThanOneMinute_SplitsExcursion()
+    {
+        var samples = new[]
+        {
+        Sample(0, 31),
+        Sample(30, 33)
     };
 
         var result = detector.Detect(samples, 0, 29.4);
 
         Assert.Equal(2, result.Count);
-        Assert.All(result, e => Assert.Equal("heat", e.ExcursionType));
+        Assert.Equal(samples[0].EventTime, result[0].EndedAt);
+        Assert.Equal(samples[1].EventTime, result[1].StartedAt);
+        Assert.Null(result[1].EndedAt);
+    }
 
-        Assert.Equal(Sample(0, 31).EventTime, result[0].StartedAt);
-        Assert.Equal(Sample(2, 32).EventTime, result[1].StartedAt);
+    [Fact]
+    public void GapExactlyOneMinute_ContinuesExcursion()
+    {
+        var samples = new[]
+        {
+        Sample(0, 31),
+        Sample(1, 33)
+    };
+
+        var result = detector.Detect(samples, 0, 29.4);
+
+        var excursion = Assert.Single(result);
+
+        Assert.Equal(33, excursion.PeakValue);
+        Assert.Null(excursion.EndedAt);
+    }
+
+    [Fact]
+    public void BufferedStartingReading_MarkedRetroactive()
+    {
+        var samples = new[]
+        {
+        Sample(0, 31) with { Buffered = true },
+        Sample(1, 33),
+        Sample(2, 20)
+    };
+
+        var result = detector.Detect(samples, 0, 29.4);
+
+        var excursion = Assert.Single(result);
+
+        Assert.True(excursion.StartedBuffered);
+    }
+
+    [Fact]
+    public void BufferedLaterReading_DoesNotChangeClassification()
+    {
+        var samples = new[]
+        {
+        Sample(0, 31),
+        Sample(1, 33) with { Buffered = true },
+        Sample(2, 20)
+    };
+
+        var result = detector.Detect(samples, 0, 29.4);
+
+        var excursion = Assert.Single(result);
+
+        Assert.False(excursion.StartedBuffered);
     }
 }
 

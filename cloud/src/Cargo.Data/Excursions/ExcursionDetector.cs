@@ -17,14 +17,17 @@ namespace Cargo.Data.Excursions;
 
 public sealed record TemperatureSample(
     DateTimeOffset EventTime,
-    double?[] CargoTempC);
+    double?[] CargoTempC,
+    bool Buffered = false,
+    DateTimeOffset? ReceivedAt = null);
 
 public sealed record DetectedExcursion(
     string ExcursionType,
     DateTimeOffset StartedAt,
     DateTimeOffset? EndedAt,
     DateTimeOffset LastObservedAt,
-    double PeakValue);
+    double PeakValue,
+    bool StartedBuffered = false);
 
 public sealed class ExcursionDetector
 {
@@ -60,6 +63,7 @@ public sealed class ExcursionDetector
             .ToList();
     }
 
+
     private static void DetectType(
         IReadOnlyList<TemperatureSample> samples,
         string type,
@@ -70,23 +74,59 @@ public sealed class ExcursionDetector
         DateTimeOffset? start = null;
         DateTimeOffset lastViolation = default;
         double peak = 0;
+        bool startedBuffered = false;
+
+        var maxGap = TimeSpan.FromMinutes(1);
+
+        void CloseExcursion()
+        {
+            if (start is null)
+                return;
+
+            results.Add(new DetectedExcursion(
+                type,
+                start.Value,
+                lastViolation,
+                lastViolation,
+                peak,
+                startedBuffered));
+
+            start = null;
+        }
 
         foreach (var sample in samples)
         {
-            var violatingTemperatures = sample.CargoTempC
-                .Where(t => t.HasValue && isViolation(t.Value))
+            var validTemperatures = sample.CargoTempC
+                .Where(t => t.HasValue)
                 .Select(t => t!.Value)
+                .ToArray();
+
+            // Missing data is not evidence of recovery.
+            if (validTemperatures.Length == 0)
+                continue;
+
+            // Split excursions when the observation gap
+            // exceeds one minute.
+            if (start.HasValue &&
+                sample.EventTime - lastViolation > maxGap)
+            {
+                CloseExcursion();
+            }
+
+            var violatingTemperatures = validTemperatures
+                .Where(isViolation)
                 .ToArray();
 
             if (violatingTemperatures.Length > 0)
             {
-                double samplePeak = violatingTemperatures
-                    .Aggregate(selectPeak);
+                double samplePeak =
+                    violatingTemperatures.Aggregate(selectPeak);
 
                 if (start is null)
                 {
                     start = sample.EventTime;
                     peak = samplePeak;
+                    startedBuffered = sample.Buffered;
                 }
                 else
                 {
@@ -95,22 +135,16 @@ public sealed class ExcursionDetector
 
                 lastViolation = sample.EventTime;
             }
-            else if (start.HasValue)
+            else if (validTemperatures.Length ==
+                     sample.CargoTempC.Length)
             {
-                // End at the last confirmed violating sample.
-                // A missing probe does not establish a safe condition.
-                results.Add(new DetectedExcursion(
-                    type,
-                    start.Value,
-                    lastViolation,
-                    lastViolation,
-                    peak));
-
-                start = null;
+                CloseExcursion();
             }
+
+            // If some probes are missing and the remaining
+            // probes show no violation, recovery is uncertain.
         }
 
-        // Violation is still ongoing at the end of available data.
         if (start.HasValue)
         {
             results.Add(new DetectedExcursion(
@@ -118,8 +152,10 @@ public sealed class ExcursionDetector
                 start.Value,
                 null,
                 lastViolation,
-                peak));
+                peak,
+                startedBuffered));
         }
     }
+
 }
 
