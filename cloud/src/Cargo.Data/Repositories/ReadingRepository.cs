@@ -1,3 +1,4 @@
+using Cargo.Data.Excursions;
 using Cargo.Data.Models;
 using Cargo.Data.Telemetry;
 using Dapper;
@@ -88,9 +89,9 @@ public sealed class ReadingRepository(NpgsqlDataSource db)
         return await conn.ExecuteAsync(new CommandDefinition(sql, parameters: parameters, cancellationToken: ct));
     }
 
-    public async Task<IReadOnlyList<Reading>> ListAsync(string? truckId, DateTime? from, DateTime? to, int limit, CancellationToken ct)
+    public async Task<IReadOnlyList<Reading>> ListAsync(string? truckId, DateTime? from, DateTime? to, int limit, CancellationToken ct, bool ascending = false)
     {
-        const string sql = """
+        var sql = $"""
     SELECT
         shipment_id AS ShipmentId,
         NULL::text AS LinkedBy,
@@ -118,7 +119,8 @@ public sealed class ReadingRepository(NpgsqlDataSource db)
     WHERE (CAST(@TruckId AS text) IS NULL OR truck_id = @TruckId)
     AND (CAST(@FromTime AS timestamptz) IS NULL OR event_time >= @FromTime)
     AND (CAST(@ToTime AS timestamptz) IS NULL OR event_time <= @ToTime)
-    ORDER BY event_time DESC
+    ORDER BY event_time {(ascending ? "ASC" : "DESC")},
+             truck_id, boot_id, seq
     LIMIT @Limit;
     """;
 
@@ -136,9 +138,17 @@ public sealed class ReadingRepository(NpgsqlDataSource db)
         return rows.AsList();
     }
 
-    public async Task<IReadOnlyList<Reading>> ListByShipmentAsync(string shipmentId, string? truckId, DateTime? from, DateTime? to, int limit, CancellationToken ct)
+    public async Task<IReadOnlyList<Reading>> ListByShipmentAsync(
+    string shipmentId,
+    string? truckId,
+    DateTime? from,
+    DateTime? to,
+    int limit,
+    CancellationToken ct,
+    bool ascending = false,
+    bool all = false)
     {
-        const string sql = """
+        var sql = $"""
     SELECT
         shipment_id AS ShipmentId,
         linked_by AS LinkedBy,
@@ -167,8 +177,9 @@ public sealed class ReadingRepository(NpgsqlDataSource db)
       AND (CAST(@TruckId AS text) IS NULL OR truck_id = @TruckId)
       AND (CAST(@FromTime AS timestamptz) IS NULL OR event_time >= @FromTime)
       AND (CAST(@ToTime AS timestamptz) IS NULL OR event_time <= @ToTime)
-    ORDER BY event_time DESC
-    LIMIT @Limit;
+    ORDER BY event_time {(ascending ? "ASC" : "DESC")},
+             truck_id, boot_id, seq
+    {(all ? "" : "LIMIT @Limit")};
     """;
 
         var parameters = new
@@ -185,4 +196,88 @@ public sealed class ReadingRepository(NpgsqlDataSource db)
 
         return rows.AsList();
     }
+
+    public async Task<IReadOnlyList<TemperatureSample>>
+        ListTemperatureSamplesByShipmentAsync(
+            string shipmentId,
+            CancellationToken ct)
+    {
+        const string sql = """
+        SELECT
+            event_time AS EventTime,
+            buffered AS Buffered,
+            received_at AS ReceivedAt,
+            array_to_json(cargo_temp_c)::text AS CargoTempCJson
+        FROM shipment_readings
+        WHERE shipment_id = @ShipmentId
+        ORDER BY event_time ASC, truck_id, boot_id, seq;
+        """;
+
+        await using var conn = await db.OpenConnectionAsync(ct);
+
+        var rows = await conn.QueryAsync<TemperatureSampleRow>(
+            new CommandDefinition(
+                sql,
+                new { ShipmentId = shipmentId },
+                cancellationToken: ct));
+
+        return rows.Select(row => new TemperatureSample(
+    new DateTimeOffset(
+        DateTime.SpecifyKind(
+            row.EventTime, DateTimeKind.Utc)),
+    System.Text.Json.JsonSerializer
+        .Deserialize<double?[]>(row.CargoTempCJson) ?? [],
+    row.Buffered,
+    new DateTimeOffset(
+        DateTime.SpecifyKind(
+            row.ReceivedAt, DateTimeKind.Utc))
+)).ToList();
+    }
+
+    private sealed class TemperatureSampleRow
+    {
+        public DateTime EventTime { get; set; }
+        public bool Buffered { get; set; }
+        public DateTime ReceivedAt { get; set; }
+        public string CargoTempCJson { get; set; } = "[]";
+    }
+
+
+    public async Task<IReadOnlyList<string>>
+        ListUpdatedShipmentIdsAsync(
+            DateTimeOffset since,
+            DateTimeOffset until,
+            CancellationToken ct)
+    {
+        const string sql = """
+        SELECT DISTINCT r.shipment_id
+        FROM shipment_readings r
+        WHERE r.received_at >= @Since
+          AND r.received_at < @Until
+          AND r.shipment_id IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1
+              FROM readings seeded
+              WHERE seeded.shipment_id = r.shipment_id
+                AND seeded.boot_id LIKE 'seed%'
+          )
+        ORDER BY r.shipment_id;
+        """;
+
+        await using var conn =
+            await db.OpenConnectionAsync(ct);
+
+        var rows = await conn.QueryAsync<string>(
+            new CommandDefinition(
+                sql,
+                new
+                {
+                    Since = since.UtcDateTime,
+                    Until = until.UtcDateTime
+                },
+                cancellationToken: ct));
+
+        return rows.AsList();
+    }
+
 }

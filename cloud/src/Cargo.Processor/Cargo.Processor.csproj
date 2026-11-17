@@ -1,4 +1,5 @@
-<Project Sdk="Microsoft.NET.Sdk.Worker">
+﻿<Project Sdk="Microsoft.NET.Sdk.Worker"><PropertyGroup>  <UserSecretsId>72a26557-3376-493d-8c89-bc78a1b0a166</UserSecretsId>
+  </PropertyGroup>
 
   <!-- LISTEN readings_ingested -> excursions, gaps, verdicts, live/retroactive alerts. -->
 

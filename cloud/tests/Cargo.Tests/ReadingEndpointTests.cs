@@ -1,6 +1,5 @@
 
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Cargo.Tests;
 
@@ -12,7 +11,7 @@ public sealed class ReadingEndpointTests
     [InlineData(1001)]
     public async Task GetReadings_InvalidLimit_ReturnsBadRequest(int limit)
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new CargoApiFactory(CargoApiFactory.NoDatabase);
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync(
@@ -24,7 +23,7 @@ public sealed class ReadingEndpointTests
     [Fact]
     public async Task GetReadings_ReversedTimeRange_ReturnsBadRequest()
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new CargoApiFactory(CargoApiFactory.NoDatabase);
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync(
@@ -36,11 +35,26 @@ public sealed class ReadingEndpointTests
     [Fact]
     public async Task GetReadings_InvalidTimestamp_ReturnsBadRequest()
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new CargoApiFactory(CargoApiFactory.NoDatabase);
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync(
             "/api/readings/?from=not-a-date");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/api/readings?order=invalid")]
+    [InlineData("/api/readings?all=true")]
+    [InlineData("/api/readings?shipmentId=SHIP-0003&all=true&limit=10")]
+    public async Task InvalidReadingOptions_ReturnBadRequest(
+    string url)
+    {
+        using var factory = new CargoApiFactory(CargoApiFactory.NoDatabase);
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync(url);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }

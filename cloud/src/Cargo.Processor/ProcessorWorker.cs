@@ -1,23 +1,200 @@
+
+using Cargo.Data.Excursions;
+using Cargo.Data.Repositories;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace Cargo.Processor;
 
-/// <summary>
-/// Turns stored readings into excursions, coverage gaps, verdicts and alerts.
-///
-/// TODO (Nov 11 sprint), per architecture doc section 5:
-///   - LISTEN readings_ingested; mark the affected (truck, time range) windows dirty.
-///   - Excursion rule: out of the product profile's range for >= allowed_minutes_out,
-///     plus cumulative degree-minutes. Rules only, no ML.
-///   - Gap detection on seq per (truck_id, boot_id); heartbeat silence + LWT = offline.
-///     Neither is ever treated as safe.
-///   - Late data landing in an already-evaluated window: recompute that shipment and
-///     raise a retroactive alert labelled as such.
-///   - Write verdicts with the SENG564 terms in Cargo.Data.Models.Verdicts.
-/// </summary>
-public sealed class ProcessorWorker(ILogger<ProcessorWorker> logger) : BackgroundService
+public sealed class ProcessorWorker(
+    ILogger<ProcessorWorker> logger,
+    IServiceScopeFactory scopeFactory) : BackgroundService
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    private static readonly TimeSpan PollInterval =
+        TimeSpan.FromSeconds(15);
+
+    // Shipments whose last evaluation failed. They are retried every
+    // cycle, even without new readings, until they succeed.
+    private readonly HashSet<string> retry = [];
+
+    protected override async Task ExecuteAsync(
+        CancellationToken stoppingToken)
     {
-        logger.LogWarning("cargo-processor is a skeleton: evaluation loop not implemented yet.");
-        await Task.Delay(Timeout.Infinite, stoppingToken).ContinueWith(_ => { });
+        logger.LogInformation(
+            "Excursion processor started.");
+
+        // Evaluate existing non-seeded telemetry on startup.
+        // Subsequent evaluations use a rolling watermark.
+        var lastProcessed = DateTimeOffset.UnixEpoch;
+
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                var cutoff = DateTimeOffset.UtcNow;
+
+                await EvaluateAsync(
+                    lastProcessed,
+                    cutoff,
+                    stoppingToken);
+
+                // Advance only after successful evaluation.
+                lastProcessed = cutoff;
+            }
+            catch (OperationCanceledException)
+                when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(
+                    ex,
+                    "Excursion evaluation failed. Will retry.");
+            }
+
+            try
+            {
+                await Task.Delay(
+                    PollInterval, stoppingToken);
+            }
+            catch (OperationCanceledException)
+                when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+        }
+
+        logger.LogInformation(
+            "Excursion processor stopped.");
     }
+
+    private async Task EvaluateAsync(
+        DateTimeOffset since,
+        DateTimeOffset until,
+        CancellationToken ct)
+    {
+        await using var scope =
+            scopeFactory.CreateAsyncScope();
+
+        var shipmentRepo = scope.ServiceProvider
+            .GetRequiredService<ShipmentRepository>();
+
+        var readingRepo = scope.ServiceProvider
+            .GetRequiredService<ReadingRepository>();
+
+        var excursionRepo = scope.ServiceProvider
+            .GetRequiredService<ExcursionRepository>();
+
+        var detector = new ExcursionDetector();
+
+        // A small overlap reduces the chance of missing
+        // readings committed near a polling boundary.
+        var updated = await readingRepo
+            .ListUpdatedShipmentIdsAsync(
+                since.AddMinutes(-1),
+                until,
+                ct);
+
+        var shipmentIds = updated.Union(retry).ToList();
+
+        foreach (var shipmentId in shipmentIds)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            // One bad shipment (bad profile data, a transient database
+            // error) must not stop the others from being evaluated.
+            try
+            {
+                await EvaluateShipmentAsync(
+                    shipmentId,
+                    until,
+                    shipmentRepo,
+                    readingRepo,
+                    excursionRepo,
+                    detector,
+                    ct);
+
+                retry.Remove(shipmentId);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                retry.Add(shipmentId);
+                logger.LogError(
+                    ex,
+                    "Evaluating {ShipmentId} failed. Will retry next cycle.",
+                    shipmentId);
+            }
+        }
+
+        logger.LogDebug(
+            "Evaluation cycle complete. " +
+            "{ShipmentCount} shipments evaluated.",
+            shipmentIds.Count);
+    }
+
+    private async Task EvaluateShipmentAsync(
+        string shipmentId,
+        DateTimeOffset now,
+        ShipmentRepository shipmentRepo,
+        ReadingRepository readingRepo,
+        ExcursionRepository excursionRepo,
+        ExcursionDetector detector,
+        CancellationToken ct)
+    {
+        var shipment = await shipmentRepo
+            .GetByIdAsync(shipmentId, ct);
+
+        if (shipment is null)
+            return;
+
+        var samples = await readingRepo
+            .ListTemperatureSamplesByShipmentAsync(
+                shipmentId, ct);
+
+        var detected = detector.Detect(
+            samples,
+            shipment.Profile.MinTempC,
+            shipment.Profile.MaxTempC);
+
+        // Completeness covers the whole shipment window (departure to
+        // arrival, or now while in transit), so a truck that went silent
+        // at the start or end doesn't score 100%.
+        var shipmentStart = Utc(shipment.DepartedAt)
+            ?? samples.FirstOrDefault()?.EventTime
+            ?? now;
+
+        var shipmentEnd = Utc(shipment.ArrivedAt) ?? now;
+
+        var completeness =
+            DataCompletenessCalculator.Calculate(
+                samples, shipmentStart, shipmentEnd);
+
+        // Each excursion gets the completeness of its own window. An open
+        // excursion runs to the end of the shipment window.
+        await excursionRepo.ReconcileAsync(
+            shipmentId,
+            shipment.TruckId,
+            detected,
+            e => DataCompletenessCalculator.Calculate(
+                samples,
+                e.StartedAt,
+                e.EndedAt ?? shipmentEnd),
+            ct);
+
+        logger.LogInformation(
+            "Evaluated {ShipmentId}: " +
+            "{ReadingCount} readings, " +
+            "{ExcursionCount} excursions, " +
+            "{Completeness:F1}% completeness.",
+            shipmentId,
+            samples.Count,
+            detected.Count,
+            completeness);
+    }
+
+    private static DateTimeOffset? Utc(DateTime? value) =>
+        value is null
+            ? null
+            : new DateTimeOffset(
+                DateTime.SpecifyKind(value.Value, DateTimeKind.Utc));
 }
