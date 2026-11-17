@@ -44,4 +44,19 @@ public sealed class ReadingEndpointTests
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
+
+    [Theory]
+    [InlineData("/api/readings?order=invalid")]
+    [InlineData("/api/readings?all=true")]
+    [InlineData("/api/readings?shipmentId=SHIP-0003&all=true&limit=10")]
+    public async Task InvalidReadingOptions_ReturnBadRequest(
+    string url)
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync(url);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
 }

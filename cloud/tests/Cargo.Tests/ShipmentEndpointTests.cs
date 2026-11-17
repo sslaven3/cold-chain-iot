@@ -89,4 +89,33 @@ public sealed class ShipmentEndpointTests(SeededDatabase db)
                 });
             });
     }
+
+    [Fact]
+    public async Task GetShipmentReadings_AllAscending_ReturnsCompleteHistory()
+    {
+        using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync(
+            "/api/readings?shipmentId=SHIP-0003&order=asc&all=true");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var json = JsonDocument.Parse(
+            await response.Content.ReadAsStringAsync());
+
+        var readings = json.RootElement;
+
+        Assert.Equal(1170, readings.GetArrayLength());
+
+        var timestamps = readings
+            .EnumerateArray()
+            .Select(r => r.GetProperty("eventTime")
+                .GetDateTimeOffset())
+            .ToArray();
+
+        Assert.Equal(
+            timestamps.OrderBy(t => t).ToArray(),
+            timestamps);
+    }
 }

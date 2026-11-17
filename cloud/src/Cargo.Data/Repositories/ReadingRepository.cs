@@ -89,9 +89,9 @@ public sealed class ReadingRepository(NpgsqlDataSource db)
         return await conn.ExecuteAsync(new CommandDefinition(sql, parameters: parameters, cancellationToken: ct));
     }
 
-    public async Task<IReadOnlyList<Reading>> ListAsync(string? truckId, DateTime? from, DateTime? to, int limit, CancellationToken ct)
+    public async Task<IReadOnlyList<Reading>> ListAsync(string? truckId, DateTime? from, DateTime? to, int limit, CancellationToken ct, bool ascending = false)
     {
-        const string sql = """
+        var sql = $"""
     SELECT
         shipment_id AS ShipmentId,
         NULL::text AS LinkedBy,
@@ -119,7 +119,8 @@ public sealed class ReadingRepository(NpgsqlDataSource db)
     WHERE (CAST(@TruckId AS text) IS NULL OR truck_id = @TruckId)
     AND (CAST(@FromTime AS timestamptz) IS NULL OR event_time >= @FromTime)
     AND (CAST(@ToTime AS timestamptz) IS NULL OR event_time <= @ToTime)
-    ORDER BY event_time DESC
+    ORDER BY event_time {(ascending ? "ASC" : "DESC")},
+             truck_id, boot_id, seq
     LIMIT @Limit;
     """;
 
@@ -137,9 +138,17 @@ public sealed class ReadingRepository(NpgsqlDataSource db)
         return rows.AsList();
     }
 
-    public async Task<IReadOnlyList<Reading>> ListByShipmentAsync(string shipmentId, string? truckId, DateTime? from, DateTime? to, int limit, CancellationToken ct)
+    public async Task<IReadOnlyList<Reading>> ListByShipmentAsync(
+    string shipmentId,
+    string? truckId,
+    DateTime? from,
+    DateTime? to,
+    int limit,
+    CancellationToken ct,
+    bool ascending = false,
+    bool all = false)
     {
-        const string sql = """
+        var sql = $"""
     SELECT
         shipment_id AS ShipmentId,
         linked_by AS LinkedBy,
@@ -168,8 +177,9 @@ public sealed class ReadingRepository(NpgsqlDataSource db)
       AND (CAST(@TruckId AS text) IS NULL OR truck_id = @TruckId)
       AND (CAST(@FromTime AS timestamptz) IS NULL OR event_time >= @FromTime)
       AND (CAST(@ToTime AS timestamptz) IS NULL OR event_time <= @ToTime)
-    ORDER BY event_time DESC
-    LIMIT @Limit;
+    ORDER BY event_time {(ascending ? "ASC" : "DESC")},
+             truck_id, boot_id, seq
+    {(all ? "" : "LIMIT @Limit")};
     """;
 
         var parameters = new
