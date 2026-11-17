@@ -1,6 +1,5 @@
 
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Cargo.Tests;
 
@@ -12,7 +11,7 @@ public sealed class ReadingEndpointTests
     [InlineData(1001)]
     public async Task GetReadings_InvalidLimit_ReturnsBadRequest(int limit)
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new CargoApiFactory(CargoApiFactory.NoDatabase);
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync(
@@ -24,7 +23,7 @@ public sealed class ReadingEndpointTests
     [Fact]
     public async Task GetReadings_ReversedTimeRange_ReturnsBadRequest()
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new CargoApiFactory(CargoApiFactory.NoDatabase);
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync(
@@ -36,7 +35,7 @@ public sealed class ReadingEndpointTests
     [Fact]
     public async Task GetReadings_InvalidTimestamp_ReturnsBadRequest()
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new CargoApiFactory(CargoApiFactory.NoDatabase);
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync(
@@ -52,7 +51,7 @@ public sealed class ReadingEndpointTests
     public async Task InvalidReadingOptions_ReturnBadRequest(
     string url)
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new CargoApiFactory(CargoApiFactory.NoDatabase);
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync(url);

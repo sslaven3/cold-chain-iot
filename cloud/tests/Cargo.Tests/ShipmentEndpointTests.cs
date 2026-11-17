@@ -1,9 +1,6 @@
 
 using System.Net;
 using System.Text.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.Configuration;
 
 namespace Cargo.Tests;
 
@@ -73,22 +70,7 @@ public sealed class ShipmentEndpointTests(SeededDatabase db)
             firstExcursion.GetProperty("peakValue").GetDouble() < 0);
     }
 
-    private WebApplicationFactory<Program> CreateFactory()
-    {
-        return new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(builder =>
-            {
-                builder.ConfigureAppConfiguration((_, config) =>
-                {
-                    config.AddInMemoryCollection(
-                        new Dictionary<string, string?>
-                        {
-                            ["ConnectionStrings:Postgres"] =
-                                db.ConnectionString
-                        });
-                });
-            });
-    }
+    private CargoApiFactory CreateFactory() => new(db.ConnectionString);
 
     [Fact]
     public async Task GetShipmentReadings_AllAscending_ReturnsCompleteHistory()
