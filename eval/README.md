@@ -65,17 +65,34 @@ The runs need the whole stack, so they run on the VPS from the repository root. 
 demo fleet is stopped for the batch (it uses the same truck ids) and started again
 afterwards, even if a run fails. 24 runs take a little over 2 hours at 30x.
 
+One-time setup. Rocky Linux 9 ships Python 3.9, so install 3.12 first. The checkout is
+owned by `coldchain`, so the `eval/` folder must be group-writable, and the harness runs
+from source (`PYTHONPATH`): `pip install -e` would need to write into `eval/src`.
+
+```bash
+sudo dnf install -y python3.12
+cd /opt/cold-chain/app
+sudo -u coldchain chmod g+w eval
+python3.12 -m venv eval/.venv
+eval/.venv/bin/pip install "pandas>=2.2" "psycopg[binary]>=3.2" "matplotlib>=3.9" "httpx>=0.27"
+```
+
+Each batch (the `truck-sim` image must include Mode A; `docker compose up -d --build` after
+a pull does that):
+
 ```bash
 cd /opt/cold-chain/app
-docker compose build truck-sim          # the image must include Mode A
-python3 -m venv eval/.venv && eval/.venv/bin/pip install -e "eval[dev]"
 set -a; . ./.env; set +a
 export EVAL_DATABASE_URL="postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@127.0.0.1:5432/$POSTGRES_DB"
-eval/.venv/bin/coldchain-eval run --dry-run      # writes the scenarios, prints the plan
-eval/.venv/bin/coldchain-eval run --only 2       # one A/B pair (about 12 minutes)
-eval/.venv/bin/coldchain-eval run                # the full matrix
-eval/.venv/bin/coldchain-eval summarize --batch <batch id from the run names>
+alias coldchain-eval='PYTHONPATH=eval/src eval/.venv/bin/python -m coldchain_eval.cli'
+coldchain-eval run --dry-run      # writes the scenarios, prints the plan
+coldchain-eval run --only 2       # one A/B pair (about 12 minutes)
+coldchain-eval run                # the full matrix
+coldchain-eval summarize --batch <batch id from the run names>
 ```
+
+A full batch takes over 2 hours, so start it with `nohup ... &` (or in tmux) to keep it
+running after you log out.
 
 Scored runs land in `eval/results/raw/` (gitignored); `summarize` writes
 `eval/results/summary/mode_comparison_<batch>.csv`, which is committed with the report.

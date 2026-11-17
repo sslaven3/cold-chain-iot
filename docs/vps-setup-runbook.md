@@ -295,6 +295,14 @@ Generate strong random values with:
 openssl rand -base64 24
 ```
 
+`SEED_DEV_DATA=true` in `.env` loads the demo shipments (SHIP-0001 to SHIP-0010) when the
+stack starts. Without it the dashboard's shipment list is empty. The seed checks before
+it inserts, so it is safe to leave on. To load it once without changing `.env`:
+
+```bash
+docker compose run --rm --no-deps -e SEED_DEV_DATA=true migrate
+```
+
 ---
 
 ## Step 11: Final checklist
@@ -357,3 +365,14 @@ sudo sshd -t && sudo systemctl reload sshd
 ```
 
 Removing someone: `sudo usermod -L <user>` (lock), remove them from `AllowUsers`, then reload sshd.
+
+## Appendix D: Evaluation harness
+
+The evaluation harness (`eval/`) runs on the VPS because it needs the whole stack. It
+needs Python 3.12, which Rocky Linux 9 doesn't ship by default:
+
+```bash
+sudo dnf install -y python3.12
+```
+
+The rest of its setup and how to run a batch are in `eval/README.md`.

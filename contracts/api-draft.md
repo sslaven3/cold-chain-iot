@@ -32,9 +32,9 @@ loaded with SQL, not created through the API.
 |---|---|---|---|
 | `GET /api/health` | health check | exists | |
 | `GET /api/trucks` | `Truck[]` | exists | |
-| `GET /api/readings?shipmentId=&truckId=&from=&to=&limit=` | `Reading[]` | Nov 11 | Raw readings ordered by `eventTime`; `limit` caps the result. The dashboard's temperature chart is built from this. |
-| `GET /api/shipments` | `ShipmentSummary[]` | Nov 18 | Newest departure first, scheduled ones on top. Filtering is client-side (10–100 rows). |
-| `GET /api/shipments/{id}` | `ShipmentDetail` | Nov 18 | Summary plus `profile` and `excursions`. `coverageGaps` and `reviews` are `[]` until their stretch features exist. |
+| `GET /api/readings?shipmentId=&truckId=&from=&to=&limit=&order=&all=` | `Reading[]` | exists | Raw readings ordered by `eventTime`, newest first unless `order=asc`. `limit` is 1–1000 (default 100). `all=true` returns every reading with no limit; it needs a `shipmentId` and can't be combined with `limit`. `from`/`to` must be UTC, with `from` ≤ `to`. Invalid options return `400`. The dashboard's temperature chart is built from this. |
+| `GET /api/shipments` | `ShipmentSummary[]` | exists | Newest departure first, scheduled ones on top. Filtering is client-side (10–100 rows). |
+| `GET /api/shipments/{id}` | `ShipmentDetail` | exists | Summary plus `profile` and `excursions`. `coverageGaps` and `reviews` are `[]` until their stretch features exist. |
 
 Stretch endpoints (not committed). The three shipment `POST` endpoints are the first to
 pick up; until then shipments are loaded with SQL.

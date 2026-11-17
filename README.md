@@ -71,13 +71,19 @@ Per-component dev loops are in each folder's README.
 
 ## Status
 
-As of 2026-10-28 (end of Sprint 1): the schema, contracts, Compose stack, CI and the
-service shells are in place. The stack starts, migrations apply, and `/api/trucks` returns
-the seeded fleet. The simulator publishes over MQTT with store-and-forward buffering,
-status and Last Will; a 75 s network cut on 12 trucks lost and duplicated nothing
-(`sim/README.md`). Ingest receives and deserializes telemetry; validation and writes to
-Postgres are next (Sprint 2). Until they land, `truck-watch` shows what the cloud would
-receive.
+As of 2026-11-17 (Sprint 3, Nov 11 – 25): the whole pipeline runs on the VPS. Twelve
+simulated trucks publish over MQTT with store-and-forward buffering; ingest validates
+each message and stores it once; `Cargo.Processor` detects heat and freeze excursions,
+including from readings that arrive late from a truck's buffer; and the read-only API
+serves trucks, readings and shipments with their excursions. The dashboard runs on that
+API: truck status, the shipment list with excursion counts, and each shipment's
+temperature chart in °F with excursions and No Data periods marked.
+
+For the evaluation, the simulator can also run without its buffer (`UPLINK_MODE=A`), and
+`coldchain-eval` runs the Mode A vs. Mode B outage matrix on the VPS and scores it against
+the simulator's ground truth (`eval/README.md`). Sprint 4 runs the full matrix, adds
+charts and the security check, and ends with the final documentation and a recorded demo
+on Dec 9.
 
 Scope was reduced on 2026-10-28 to match the proposal. Some code in the repo is
 scaffolding for stretch goals (Processor alerts, the SignalR hub, the fleet map, NOAA and

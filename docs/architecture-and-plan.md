@@ -124,8 +124,9 @@ Readings are linked to a shipment **by truck and time window** (view `shipment_r
 - **Store-and-forward:** the truck writes every reading to its SQLite buffer first and removes it only after the broker acknowledges it (PUBACK).
 - **Idempotency:** QoS 1 is at-least-once, so duplicates are expected. The unique key plus `ON CONFLICT DO NOTHING` stores each reading once.
 - **Ordering:** detection runs on device `event_time`, never arrival order. `received_at - event_time` measures lateness.
-- **Late data is still checked:** excursion detection looks at readings as they are stored (or on a short schedule), by `event_time`, so a reading that arrives from the buffer after an outage is checked the same way as a live one.
-- **Excursion rule:** cargo temperature above the heat threshold or below the freeze threshold. A run of consecutive out-of-range readings is one excursion. Rules only, no ML. Minimum-duration limits and degree-minutes are stretch.
+- **Late data is still checked:** `Cargo.Processor` re-checks every 15 seconds each shipment that received readings since the last check (selected by `received_at`), over all its readings by `event_time`. A reading that arrives from the buffer after an outage is checked the same way as a live one, and an excursion found only from buffered readings is labeled `retroactive`.
+- **Excursion rule:** cargo temperature above the heat threshold or below the freeze threshold, on any probe. A run of out-of-range readings is one excursion. A gap in the readings does not end it, because missing data is not evidence of recovery: only a reading with every probe back in range does, and the excursion ends at the last out-of-range reading. Re-checks update the stored excursion (matched by type and overlapping time) rather than adding a new one. Rules only, no ML. Minimum-duration limits and degree-minutes are stretch.
+- **Data completeness:** the share of 10-second slots in a window that hold at least one reading. Each excursion stores the completeness of its own window, so a stretch with missing data never reads as 100%.
 - **No false "safe":** the dashboard shows any interval without readings as No Data. Sequence-gap tracking in the database (`coverage_gaps`) is stretch.
 
 ## 6. Evaluation
