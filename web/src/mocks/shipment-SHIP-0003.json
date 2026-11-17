@@ -49,6 +49,7 @@
         }
     ],
     "shipmentId": "SHIP-0003",
+    "excursionCount": 1,
     "carrierName": "Mountain State Haulers",
     "destination": {
         "lat": 39.4562,

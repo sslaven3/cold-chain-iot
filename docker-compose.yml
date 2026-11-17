@@ -192,6 +192,8 @@ services:
       AMBIENT_PROVIDER: ${AMBIENT_PROVIDER:-synthetic}
       AMBIENT_PROFILE: ${AMBIENT_PROFILE:-mild_day}
       SIM_SCENARIO: ${SIM_SCENARIO:-}
+      # B = store-and-forward; A = no buffer (evaluation runs only)
+      UPLINK_MODE: ${UPLINK_MODE:-B}
       TZ: UTC
     volumes:
       # store-and-forward buffers must survive container restarts

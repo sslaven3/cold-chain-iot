@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api, usingMocks, type Excursion, type ShipmentDetail as Detail, type Timeline } from '../api/client'
 import { FlagChips, VerdictBadge } from '../components/Badges'
 import TimelineChart from '../components/TimelineChart'
-import { between, deltaCToF, fmtDateTime, fmtTemp, statusLabel, tzLabel } from '../format'
+import { between, deltaCToF, fmtDateTime, fmtTemp, statusLabel, tzLabel, shownFlags } from '../format'
 import { buildTimeline, noDataPeriods } from '../timeline'
 
 // While a shipment is in transit, new readings keep arriving.
@@ -65,7 +65,7 @@ export default function ShipmentDetail() {
         </div>
         <div className="verdict-block">
           <VerdictBadge verdict={s.verdict} />
-          <FlagChips flags={s.flagTypes} />
+          <FlagChips flags={shownFlags(s.flagTypes, s.excursions.map((e) => e.excursionType))} />
           {s.reviewOutcome && <span className="sub">Review: {s.reviewOutcome}</span>}
         </div>
       </header>

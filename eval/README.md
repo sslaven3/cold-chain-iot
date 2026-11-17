@@ -2,17 +2,27 @@
 
 Owner: **Sean**. Runs seeded outage scenarios under Mode A (no buffer) and Mode B
 (store-and-forward) and scores them against the simulator's ground-truth log: readings
-lost, duplicates stored, excursions detected and detection delay. Reads the database
-read-only. Mode B2 (live-first replay) and the proxy-vs-sensor comparison are stretch
-goals (architecture doc §11).
+lost, duplicates stored, excursions detected and detection delay. Mode B2 (live-first
+replay) and the proxy-vs-sensor comparison are stretch goals (architecture doc §11).
+
+The only thing the harness writes to the database is one shipment per run (ids start with
+`EVAL-`), so the processor links that run's readings to a shipment and checks them.
+`coldchain-eval cleanup` deletes those shipments and their excursions; the readings stay,
+because `readings` is append-only.
 
 ```
 eval/
 ├── src/coldchain_eval/
-│   ├── modes.py            # Mode A/B (B2: stretch) + the variable grid
-│   ├── metrics.py          # lost, duplicates stored, excursions detected, detection delay
+│   ├── modes.py            # Mode A/B (B2: stretch) + the variable grid (24 runs)
+│   ├── scenarios.py        # one run spec -> a simulator scenario and its shipment window
+│   ├── truth.py            # reads ground_truth.jsonl; true excursions from every sample
+│   ├── score.py            # lost, duplicates stored, excursions detected, detection delay
+│   ├── db.py               # EVAL- shipments in, stored readings and excursions out
+│   ├── runner.py           # docker compose run truck-sim, once per run
+│   ├── summary.py          # scored runs -> one CSV
+│   ├── metrics.py          # small shared formulas
 │   ├── proxy_vs_sensor.py  # stretch: SENG564 NOAA rule vs. in-truck sensor verdict
-│   └── cli.py              # coldchain-eval plan | run | score
+│   └── cli.py              # coldchain-eval plan | run | score | summarize | cleanup
 ├── results/summary/        # curated result tables (committed)
 ├── figures/                # charts for slides and the report (committed)
 └── tests/
@@ -27,3 +37,46 @@ pip install -e ".[dev]"
 pytest
 coldchain-eval plan
 ```
+
+## Each run
+
+One truck (TRK-07) has a heat soak at minute 10 of the run; its cargo goes over the can
+limit (29.4 °C) about 65 simulated minutes later. Its modem goes offline so that the
+excursion starts `offset` minutes from the outage start (-5, 0 or +5), for 1, 5, 15 or
+60 minutes. The other 11 trucks drive normally. Every run gets its own simulated day in
+2025, so runs never share a shipment window. Each A run is followed by its B twin.
+
+| Metric | Meaning |
+|---|---|
+| `truck_lost_pct` | readings TRK-07 took that never reached the database |
+| `duplicates_stored` | rows stored more than once (target 0) |
+| `recall` | true excursions that overlap a stored excursion of the same type |
+| `start_vs_outage_min` | where the excursion really began relative to the outage |
+| `detection` | `live`, or `retroactive` (found only from buffered readings) |
+| `delay_sim_min` | first out-of-range sample to `detected_at`, in simulated minutes |
+| `start_error_min` | how late the stored excursion starts (Mode A loses the outage) |
+
+The processor checks every 15 s of wall time, so at the default 30x speed the detection
+delay has a resolution of about 7.5 simulated minutes.
+
+## Running a batch on the VPS
+
+The runs need the whole stack, so they run on the VPS from the repository root. The live
+demo fleet is stopped for the batch (it uses the same truck ids) and started again
+afterwards, even if a run fails. 24 runs take a little over 2 hours at 30x.
+
+```bash
+cd /opt/cold-chain/app
+docker compose build truck-sim          # the image must include Mode A
+python3 -m venv eval/.venv && eval/.venv/bin/pip install -e "eval[dev]"
+set -a; . ./.env; set +a
+export EVAL_DATABASE_URL="postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@127.0.0.1:5432/$POSTGRES_DB"
+eval/.venv/bin/coldchain-eval run --dry-run      # writes the scenarios, prints the plan
+eval/.venv/bin/coldchain-eval run --only 2       # one A/B pair (about 12 minutes)
+eval/.venv/bin/coldchain-eval run                # the full matrix
+eval/.venv/bin/coldchain-eval summarize --batch <batch id from the run names>
+```
+
+Scored runs land in `eval/results/raw/` (gitignored); `summarize` writes
+`eval/results/summary/mode_comparison_<batch>.csv`, which is committed with the report.
+

@@ -51,6 +51,8 @@ export interface ShipmentSummary {
   flagTypes: FlagType[]
   verdictUpdatedAt: string | null
   reviewOutcome: ReviewOutcome | null
+  /** Excursions stored for this shipment (all types, open or closed). */
+  excursionCount: number
 }
 
 export interface ProductProfile {

@@ -18,6 +18,7 @@
         ],
         "departedAt": null,
         "shipmentId": "SHIP-0009",
+        "excursionCount": 0,
         "carrierName": "Mountain State Haulers",
         "destination": {
             "lat": 37.8018,
@@ -49,6 +50,7 @@
         ],
         "departedAt": "2026-10-24T12:45:00+00:00",
         "shipmentId": "SHIP-0008",
+        "excursionCount": 0,
         "carrierName": "Ridge Freight Co.",
         "destination": {
             "lat": 39.6295,
@@ -80,6 +82,7 @@
         ],
         "departedAt": "2026-10-06T13:00:00+00:00",
         "shipmentId": "SHIP-0001",
+        "excursionCount": 0,
         "carrierName": "Ridge Freight Co.",
         "destination": {
             "lat": 38.3498,
@@ -112,6 +115,7 @@
         ],
         "departedAt": "2026-09-24T15:00:00+00:00",
         "shipmentId": "SHIP-0007",
+        "excursionCount": 2,
         "carrierName": "Mountain State Haulers",
         "destination": {
             "lat": 39.2667,
@@ -143,6 +147,7 @@
         ],
         "departedAt": "2026-09-10T14:00:00+00:00",
         "shipmentId": "SHIP-0004",
+        "excursionCount": 0,
         "carrierName": "Mountain State Haulers",
         "destination": {
             "lat": 38.4192,
@@ -175,6 +180,7 @@
         ],
         "departedAt": "2026-08-19T13:00:00+00:00",
         "shipmentId": "SHIP-0006",
+        "excursionCount": 1,
         "carrierName": "Blackwater Brewing Co.",
         "destination": {
             "lat": 39.2806,
@@ -207,6 +213,7 @@
         ],
         "departedAt": "2026-08-04T14:00:00+00:00",
         "shipmentId": "SHIP-0005",
+        "excursionCount": 1,
         "carrierName": "Ridge Freight Co.",
         "destination": {
             "lat": 38.3498,
@@ -238,6 +245,7 @@
         ],
         "departedAt": "2026-07-15T17:00:00+00:00",
         "shipmentId": "SHIP-0010",
+        "excursionCount": 0,
         "carrierName": "Mountain State Haulers",
         "destination": {
             "lat": 38.4192,
@@ -270,6 +278,7 @@
         ],
         "departedAt": "2026-07-15T15:00:00+00:00",
         "shipmentId": "SHIP-0002",
+        "excursionCount": 1,
         "carrierName": "Ridge Freight Co.",
         "destination": {
             "lat": 37.7782,
@@ -302,6 +311,7 @@
         ],
         "departedAt": "2026-01-21T11:00:00+00:00",
         "shipmentId": "SHIP-0003",
+        "excursionCount": 1,
         "carrierName": "Mountain State Haulers",
         "destination": {
             "lat": 39.4562,

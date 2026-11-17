@@ -42,6 +42,7 @@
         }
     ],
     "shipmentId": "SHIP-0005",
+    "excursionCount": 1,
     "carrierName": "Ridge Freight Co.",
     "destination": {
         "lat": 38.3498,

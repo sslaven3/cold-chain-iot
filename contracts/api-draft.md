@@ -55,6 +55,8 @@ Temperatures in every response are °C. The dashboard converts them to °F for d
   otherwise `arrived`.
 - `carrierName`, `refrigerated`: joined in from `carriers` and `trucks`, so the list
   doesn't need extra calls.
+- `excursionCount`: the number of excursions stored for the shipment, so the list can
+  show it without fetching every shipment's detail.
 - `coverageGaps` on a shipment: the gaps on its truck whose `gapStartTime` falls inside
   the shipment's window.
 
