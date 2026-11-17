@@ -28,6 +28,10 @@ class SimConfig:
     scenario: str = field(default_factory=lambda: _env("SIM_SCENARIO", ""))
     scenario_dir: str = field(default_factory=lambda: _env("SCENARIO_DIR", "scenarios"))
     sample_interval_s: float = 10.0
+    # B: store-and-forward (every reading is kept until the broker acknowledges it).
+    # A: upload only while connected; a reading that can't go out at once is dropped.
+    # Mode A exists for the evaluation (architecture doc section 6).
+    uplink_mode: str = field(default_factory=lambda: _env("UPLINK_MODE", "B"))
     buffer_dir: str = field(default_factory=lambda: _env("BUFFER_DIR", "./out/buffers"))
     log_dir: str = field(default_factory=lambda: _env("LOG_DIR", "./logs"))
     control_port: int = field(default_factory=lambda: int(_env("CONTROL_PORT", "8090")))

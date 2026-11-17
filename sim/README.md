@@ -124,5 +124,12 @@ A scenario runs in one of two ways:
   docker compose start truck-sim
   ```
 
+  The evaluation harness (`../eval/README.md`) runs these for its whole matrix.
+
+**Uplink mode.** `UPLINK_MODE=B` (the default) is store-and-forward. `UPLINK_MODE=A` is the
+evaluation's baseline: a reading that can't be published straight away is dropped instead
+of buffered, and the stats line counts it as `dropped`. QoS 1 stays on in both modes, so
+the buffer is the only difference.
+
 Settings come from environment variables; see the "Truck simulator" block in
 `../.env.example`.

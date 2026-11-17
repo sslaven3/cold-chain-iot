@@ -42,6 +42,7 @@
         }
     ],
     "shipmentId": "SHIP-0006",
+    "excursionCount": 1,
     "carrierName": "Blackwater Brewing Co.",
     "destination": {
         "lat": 39.2806,

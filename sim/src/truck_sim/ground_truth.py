@@ -2,12 +2,14 @@
 
 The evaluation harness scores each run against this (lost readings, missed excursions,
 false "safe" intervals). One JSON line per event in logs/<run_id>/ground_truth.jsonl.
+Each line has the simulated time and the wall-clock time it was written, so the harness
+can turn a cloud timestamp such as detected_at back into simulated time.
 """
 
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +24,8 @@ class GroundTruthLog:
 
     def record(self, sim_time: datetime, truck_id: str, kind: str, **data: Any) -> None:
         """kind examples: sample, outage_start, outage_end, fault_start, fault_end, evicted."""
-        line = {"sim_time": iso(sim_time), "truck_id": truck_id, "kind": kind, **data}
+        line = {"sim_time": iso(sim_time), "wall_time": iso(datetime.now(UTC)),
+                "truck_id": truck_id, "kind": kind, **data}
         self._f.write(json.dumps(line) + "\n")
         self._f.flush()
 

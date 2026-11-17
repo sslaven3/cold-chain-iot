@@ -247,3 +247,50 @@ def test_broker_rejection_is_retried(up) -> None:
     up.on_publish(up.client, None, mid, REFUSED, None)
     assert up.pump(T0) == 1
     assert up.buffer.depth() == 1
+
+
+# ---------------------------------------------------------------- Mode A (evaluation)
+
+@pytest.fixture
+def up_a(tmp_path):
+    u = Uplink("TRK-01", StoreAndForwardBuffer(tmp_path / "a.sqlite"), max_inflight=3, mode="A")
+    u.boot_id = "b1"
+    u.client = FakeClient()
+    yield u
+    u.buffer.close()
+
+
+def test_mode_a_drops_readings_sampled_while_offline(up_a) -> None:
+    up_a.enqueue("t", _msg(1, T0))
+    up_a.enqueue("t", _msg(2, T0))
+    assert up_a.pump(T0) == 0
+    assert up_a.dropped == 2
+    assert up_a.buffer.depth() == 0
+    _connect(up_a)
+    assert up_a.pump(T0) == 0          # nothing comes back after reconnecting
+    assert up_a.client.data() == []
+
+
+def test_mode_a_sends_live_readings_unbuffered(up_a) -> None:
+    _connect(up_a)
+    up_a.enqueue("t", _msg(1, T0))
+    assert up_a.pump(T0) == 1
+    (_, body), = up_a.client.data()
+    assert body["seq"] == 1 and body["buffered"] is False
+    assert up_a.dropped == 0
+
+
+def test_mode_a_drops_what_doesnt_fit_in_flight(up_a) -> None:
+    _connect(up_a)
+    for seq in range(1, 6):
+        up_a.enqueue("t", _msg(seq, T0))
+    assert up_a.pump(T0) == 3          # max_inflight
+    assert up_a.dropped == 2
+    _ack_all(up_a)
+    up_a.pump(T0)
+    assert up_a.buffer.depth() == 0
+
+
+def test_unknown_mode_is_rejected(tmp_path) -> None:
+    with pytest.raises(ValueError):
+        Uplink("TRK-01", StoreAndForwardBuffer(tmp_path / "x.sqlite"), mode="C")

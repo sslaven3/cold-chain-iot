@@ -30,6 +30,7 @@
     "excursions": [
     ],
     "shipmentId": "SHIP-0010",
+    "excursionCount": 0,
     "carrierName": "Mountain State Haulers",
     "destination": {
         "lat": 38.4192,

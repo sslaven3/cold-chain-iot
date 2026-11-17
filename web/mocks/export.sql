@@ -34,7 +34,8 @@ CREATE FUNCTION mock.summary(s shipments) RETURNS jsonb LANGUAGE sql AS $$
                        WHEN s.arrived_at IS NULL THEN 'in_transit'
                        ELSE 'arrived' END,
         'verdict', s.verdict, 'flagTypes', to_jsonb(s.flag_types),
-        'verdictUpdatedAt', s.verdict_updated_at, 'reviewOutcome', s.review_outcome)
+        'verdictUpdatedAt', s.verdict_updated_at, 'reviewOutcome', s.review_outcome,
+        'excursionCount', (SELECT count(*) FROM excursions e WHERE e.shipment_id = s.shipment_id))
     FROM carriers c, trucks t
     WHERE c.carrier_id = s.carrier_id AND t.truck_id = s.truck_id
 $$;

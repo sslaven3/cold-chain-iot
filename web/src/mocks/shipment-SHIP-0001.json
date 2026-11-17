@@ -30,6 +30,7 @@
     "excursions": [
     ],
     "shipmentId": "SHIP-0001",
+    "excursionCount": 0,
     "carrierName": "Ridge Freight Co.",
     "destination": {
         "lat": 38.3498,

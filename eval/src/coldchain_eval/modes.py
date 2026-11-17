@@ -8,9 +8,9 @@ from itertools import product
 
 
 class Mode(StrEnum):
-    A = "A"    # upload only while connected (QoS 0, no buffer)
+    A = "A"    # upload only while connected (no buffer; QoS 1, so only the buffer differs)
     B = "B"    # buffered store-and-forward (QoS 1, FIFO replay)
-    B2 = "B2"  # buffered with live-first replay
+    B2 = "B2"  # buffered with live-first replay (stretch: not in the simulator yet)
 
 
 @dataclass(frozen=True)
@@ -27,6 +27,11 @@ FAILURE_OFFSET_MIN = (-5, 0, 5)
 NUM_TRUCKS = (12,)
 
 
-def matrix(seeds: tuple[int, ...] = (560,)) -> list[RunSpec]:
+# Modes in the committed comparison. B2 is stretch (architecture doc section 11).
+MODES = (Mode.A, Mode.B)
+
+
+def matrix(seeds: tuple[int, ...] = (560,), modes: tuple[Mode, ...] = MODES) -> list[RunSpec]:
+    """Each A run is followed by its B twin, so a partial batch still compares like with like."""
     return [RunSpec(m, o, f, n, s)
-            for m, o, f, n, s in product(Mode, OUTAGE_MIN, FAILURE_OFFSET_MIN, NUM_TRUCKS, seeds)]
+            for o, f, n, s, m in product(OUTAGE_MIN, FAILURE_OFFSET_MIN, NUM_TRUCKS, seeds, modes)]

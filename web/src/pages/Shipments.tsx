@@ -8,6 +8,9 @@ const VERDICTS: Verdict[] = [
   'Flagged', 'Flagged + Incomplete', 'Incomplete / Unable to Verify', 'Not Flagged', 'Pending',
 ]
 
+// In-transit shipments gain readings and excursions while the list is open.
+const REFRESH_MS = 30_000
+
 // Filterable list, as in the SENG564 audit dashboard.
 export default function Shipments() {
   const navigate = useNavigate()
@@ -18,7 +21,21 @@ export default function Shipments() {
   const [carrier, setCarrier] = useState('')
 
   useEffect(() => {
-    api.shipments().then(setShipments).catch((e: Error) => setError(e.message))
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const refresh = async () => {
+      try {
+        const list = await api.shipments()
+        if (cancelled) return
+        setShipments(list)
+        setError(null)
+      } catch (e) {
+        if (!cancelled) setError((e as Error).message)
+      }
+      if (!cancelled) timer = setTimeout(refresh, REFRESH_MS)
+    }
+    refresh()
+    return () => { cancelled = true; clearTimeout(timer) }
   }, [])
 
   const carriers = useMemo(
@@ -46,7 +63,11 @@ export default function Shipments() {
     <section>
       <h1>Shipments</h1>
 
-      {error && <p className="error">Couldn't load shipments: {error}</p>}
+      {error && (
+        <p className="error">
+          {shipments ? `Refresh failed: ${error}. Showing the last data loaded.` : `Couldn't load shipments: ${error}`}
+        </p>
+      )}
       {!shipments && !error && <p className="muted">Loading…</p>}
 
       {shipments && (
@@ -85,6 +106,7 @@ export default function Shipments() {
                   <th>Truck</th>
                   <th>Departed (ET)</th>
                   <th>Status</th>
+                  <th>Excursions</th>
                   <th>Verdict</th>
                   <th>Flags</th>
                   <th>Review</th>
@@ -112,13 +134,14 @@ export default function Shipments() {
                     </td>
                     <td className="nowrap">{fmtDateTime(s.departedAt)}</td>
                     <td className="nowrap">{statusLabel[s.status]}</td>
+                    <td>{s.status === 'scheduled' ? <span className="muted">—</span> : s.excursionCount}</td>
                     <td><VerdictBadge verdict={s.verdict} /></td>
                     <td><FlagChips flags={s.flagTypes} /></td>
                     <td>{s.reviewOutcome ?? <span className="muted">—</span>}</td>
                   </tr>
                 ))}
                 {rows.length === 0 && (
-                  <tr><td colSpan={9} className="muted">No shipments match these filters.</td></tr>
+                  <tr><td colSpan={10} className="muted">No shipments match these filters.</td></tr>
                 )}
               </tbody>
             </table>

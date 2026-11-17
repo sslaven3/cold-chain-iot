@@ -11,6 +11,10 @@ take milliseconds, so pump() treats one overdue PUBACK as a stalled link and sto
 messages to paho. What paho already holds can't be changed, but everything sampled after
 the stall stays in the buffer and goes out correctly marked buffered=True.
 
+Mode A (evaluation only) keeps the same path but no backlog: a reading that isn't
+published on the first pump after it was sampled is deleted from the buffer and counted in
+`dropped`. QoS 1 stays on in both modes, so the buffer is the only difference measured.
+
 Threading: paho callbacks run on paho's network thread. They only touch in-memory state
 under a lock and hand PUBACKs to the main thread through a queue, so SQLite is used from
 the main thread only. The main thread never holds that lock while calling into paho:
@@ -56,8 +60,11 @@ class MqttClientLike(Protocol):
 class Uplink:
     def __init__(self, truck_id: str, buffer: StoreAndForwardBuffer,
                  max_inflight: int = 100, resend_after_s: float = 60.0,
-                 stall_after_s: float = 5.0) -> None:
+                 stall_after_s: float = 5.0, mode: str = "B") -> None:
+        if mode not in ("A", "B"):
+            raise ValueError(f"uplink mode must be A or B, not {mode!r}")
         self.truck_id = truck_id
+        self.mode = mode
         self.buffer = buffer
         self.max_inflight = max_inflight
         # Safety net only: paho re-sends unacknowledged messages itself after a reconnect
@@ -70,6 +77,7 @@ class Uplink:
         self.connected = False
         self.published = 0                 # messages handed to the client (incl. resends)
         self.acked = 0
+        self.dropped = 0                   # Mode A: readings never sent
         # Lock order: paho calls our callbacks while holding its own internal locks, so
         # _lock must never be held while calling into the paho client (deadlock).
         self._lock = threading.Lock()
@@ -94,6 +102,20 @@ class Uplink:
         """
         fresh, self._fresh = self._fresh, set()
         self._apply_acks()
+        sent_keys: set[Key] = set()
+        try:
+            return self._publish(now, fresh, sent_keys)
+        finally:
+            if self.mode == "A":
+                self._drop(fresh - sent_keys)
+
+    def _drop(self, keys: set[Key]) -> None:
+        """Mode A: delete readings that missed their one chance to go out."""
+        for key in keys:
+            self.buffer.ack(*key)
+        self.dropped += len(keys)
+
+    def _publish(self, now: datetime, fresh: set[Key], sent_keys: set[Key]) -> int:
         if not self.connected or self.client is None:
             return 0
         with self._lock:
@@ -129,6 +151,7 @@ class Uplink:
                 else:
                     self._inflight[info.mid] = key
                     self._sending[key] = time.monotonic()
+            sent_keys.add(key)
             sent += 1
         self.published += sent
         return sent

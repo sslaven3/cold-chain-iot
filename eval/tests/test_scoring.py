@@ -3,10 +3,13 @@ from coldchain_eval.modes import matrix
 from coldchain_eval.proxy_vs_sensor import seng564_proxy_verdict
 
 
-def test_matrix_covers_every_mode_and_outage() -> None:
+def test_matrix_compares_a_and_b_over_every_outage() -> None:
     runs = matrix()
-    assert {r.mode for r in runs} == {"A", "B", "B2"}
+    assert len(runs) == 24
+    assert {r.mode for r in runs} == {"A", "B"}   # B2 is stretch
     assert {r.outage_min for r in runs} == {1, 5, 15, 60}
+    # A and B twins sit next to each other, so --only 2 is a fair comparison
+    assert [(r.mode, r.outage_min) for r in runs[:2]] == [("A", 1), ("B", 1)]
 
 
 def test_lost_readings() -> None:

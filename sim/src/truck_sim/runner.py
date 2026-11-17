@@ -67,14 +67,16 @@ def run(cfg: SimConfig, stop: threading.Event, run_id: str | None = None,
         buffer = StoreAndForwardBuffer(Path(cfg.buffer_dir) / f"{tid}.sqlite")
         if (left := buffer.depth()) > 0:
             log.info("%s: %d unsent messages from a previous run will be replayed", tid, left)
-        up = Uplink(tid, buffer, cfg.max_inflight)
+        up = Uplink(tid, buffer, cfg.max_inflight, mode=cfg.uplink_mode)
         up.boot_id = truck.boot_id
         client = uplink_mod.connect(cfg, up)
         fleet.append(FleetMember(truck, up, client, buffer))
 
-    log.info("run %s: %d trucks, broker %s:%d, ambient=%s/%s, speed=%sx",
+    log.info("run %s: %d trucks, broker %s:%d, ambient=%s/%s, speed=%sx, uplink mode %s",
              run_id, len(fleet), cfg.mqtt_host, cfg.mqtt_port, cfg.ambient_provider,
-             cfg.ambient_profile, cfg.sim_speed)
+             cfg.ambient_profile, cfg.sim_speed, cfg.uplink_mode)
+    truth.record(sim_start, "-", "run_start", uplink_mode=cfg.uplink_mode,
+                 sim_speed=cfg.sim_speed, num_trucks=len(fleet))
     control.attach({m.truck.truck_id: m for m in fleet}, cfg, truth)
     if scenario:
         control.schedule(scenario, sim_start)
@@ -161,5 +163,6 @@ def _log_stats(fleet: list[FleetMember], now: datetime) -> None:
     online = sum(m.uplink.connected for m in fleet)
     backlog = sum(m.buffer.depth() for m in fleet)
     acked = sum(m.uplink.acked for m in fleet)
-    log.info("sim %s: %d/%d online, %d acked, backlog %d",
-             now.isoformat(timespec="seconds"), online, len(fleet), acked, backlog)
+    dropped = sum(m.uplink.dropped for m in fleet)
+    log.info("sim %s: %d/%d online, %d acked, backlog %d, dropped %d",
+             now.isoformat(timespec="seconds"), online, len(fleet), acked, backlog, dropped)

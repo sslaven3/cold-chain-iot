@@ -1,3 +1,5 @@
+import type { FlagType } from './api/client'
+
 // Display helpers. The API speaks UTC; the dashboard shows West Virginia (Eastern) time.
 
 const TZ = 'America/New_York'
@@ -41,3 +43,11 @@ export const fmtF = (f: number | null | undefined) => (f == null ? '—' : `${f.
 export const fmtTemp = (c: number | null | undefined) => (c == null ? '—' : fmtF(cToF(c)))
 
 export const statusLabel = { scheduled: 'Scheduled', in_transit: 'In transit', arrived: 'Arrived' }
+
+/**
+ * The shipment's stored flags plus the type of every excursion found on it. Until the
+ * verdict step exists (stretch), the processor writes excursions but never
+ * shipments.flag_types, so a live shipment's own flags stay empty.
+ */
+export const shownFlags = (flags: FlagType[], excursionTypes: FlagType[]): FlagType[] =>
+  [...new Set([...flags, ...excursionTypes])]

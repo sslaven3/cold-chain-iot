@@ -153,8 +153,8 @@ Four two-week sprints, aligned to the Wednesday 6 PM check-ins. Each check-in is
 |---|---|---|---|---|
 | **1. Foundation** | Oct 14 – Oct 28 | VPS, Compose, CI; schema + seed; simulator with store-and-forward; dashboard pages on mock data | Receive and deserialize telemetry | Oct 28: proposal presentation |
 | **2. Data into the database** | Oct 28 – Nov 11 | Outage switch, 12 trucks, scripted scenarios; simulated weather profiles | Validation; persistence; duplicate prevention; basic REST API (health, trucks, readings); unit tests for deserialization and validation | Nov 4, Nov 11. Target: a network cut loses nothing and stores no duplicates; the API returns stored data |
-| **3. Detection and display** | Nov 11 – Nov 25 | Dashboard on real data (truck status, shipment list, temperature chart, °C → °F display); evaluation scenarios and scoring | Excursion detection; shipment and excursion endpoints; integration tests (ingest + persistence) and excursion unit tests | Nov 18, Nov 25 (feature freeze; Thanksgiving week, may be online) |
-| **4. Evaluation and delivery** | Nov 25 – Dec 9 | Run Mode A vs. B; charts; security check (MQTT TLS, ACLs, HTTPS) | Bug fixes and test gaps | Dec 2: final presentation. Dec 9: final report |
+| **3. Detection and display** | Nov 11 – Nov 25 | Dashboard on real data (truck status, shipment list, temperature chart, °C → °F display); evaluation scenarios and scoring | Excursion detection; shipment and excursion endpoints; integration tests (ingest + persistence) and excursion unit tests | Nov 18, Nov 25 (feature freeze and the last live demo; Thanksgiving week, may be online) |
+| **4. Evaluation and delivery** | Nov 25 – Dec 9 | Run Mode A vs. B; charts; security check (MQTT TLS, ACLs, HTTPS) | Bug fixes and test gaps | No live check-ins. Dec 9: final documentation and a recorded demo and presentation video |
 
 ## 9. Team and roles
 
@@ -168,7 +168,7 @@ Everyone writes tests for their own component and a section of the report.
 
 ## 10. Stack
 
-- **Device side and evaluation (Python 3.12):** paho-mqtt, SQLite buffer, pandas for results, psycopg 3 (read-only, for scoring evaluation runs against the DB).
+- **Device side and evaluation (Python 3.12):** paho-mqtt, SQLite buffer, pandas for results, psycopg 3 (for scoring evaluation runs against the DB; the harness writes only its own `EVAL-` shipments).
 - **Cloud side (C# / .NET 10 LTS):** MQTTnet 5, Worker Services, ASP.NET Core, Npgsql + Dapper, Swashbuckle (OpenAPI), xUnit.
 - **Infrastructure:** Mosquitto 2, PostgreSQL 16 + TimescaleDB, Caddy, Docker Compose, GitHub + Actions.
 - **UI:** React + Vite + Recharts.
@@ -220,8 +220,9 @@ None of these are committed. Several already have scaffolding in the repo; it st
 - 2026-10-28: The API is read-only in the core. Shipments for scenarios are loaded with SQL; the `POST` shipment endpoints (from 2026-10-23) moved to stretch.
 - 2026-10-28: Custom React dashboard (reduced) rather than Grafana. Temperatures stay °C in the data and API; the dashboard displays °F.
 - 2026-10-28: Check-ins after the proposal are a presentation, a demo, or both; the format for each week is not fixed.
+- 2026-11-16: No live final presentation on Dec 2. Nov 25 is the last live demo and presentation; the final documentation and a recorded demo and presentation video are due Dec 9.
+- 2026-11-17: Excursion detection runs in `Cargo.Processor`, which re-checks each shipment that received readings every 15 seconds (PR #10). Readings are selected by `received_at`, so backfilled readings are checked when they arrive.
 
 ## 13. Open decisions
 
-1. Where excursion detection runs: inside `Cargo.Ingest`, or in `Cargo.Processor` on a short schedule (Leo, by Nov 11).
-2. Expectations for report format and length.
+1. Expectations for report format and length.
