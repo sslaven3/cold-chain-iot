@@ -76,8 +76,6 @@ public sealed class ExcursionDetector
         double peak = 0;
         bool startedBuffered = false;
 
-        var maxGap = TimeSpan.FromMinutes(1);
-
         void CloseExcursion()
         {
             if (start is null)
@@ -101,17 +99,12 @@ public sealed class ExcursionDetector
                 .Select(t => t!.Value)
                 .ToArray();
 
-            // Missing data is not evidence of recovery.
+            // Missing data is not evidence of recovery: a gap in the
+            // readings (a lost or not yet backfilled outage) keeps an
+            // excursion open. Only an in-range reading from every probe
+            // ends it, at the last out-of-range reading.
             if (validTemperatures.Length == 0)
                 continue;
-
-            // Split excursions when the observation gap
-            // exceeds one minute.
-            if (start.HasValue &&
-                sample.EventTime - lastViolation > maxGap)
-            {
-                CloseExcursion();
-            }
 
             var violatingTemperatures = validTemperatures
                 .Where(isViolation)

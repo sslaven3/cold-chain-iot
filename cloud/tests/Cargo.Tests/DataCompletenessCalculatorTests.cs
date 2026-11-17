@@ -77,6 +77,40 @@ public sealed class DataCompletenessCalculatorTests
     }
 
     [Fact]
+    public void Window_CountsMissingDataAtTheEnd()
+    {
+        // Readings for the first 30 s, then silence until 90 s.
+        var samples = new[] { Sample(0), Sample(10), Sample(20), Sample(30) };
+
+        Assert.Equal(
+            40.0,
+            DataCompletenessCalculator.Calculate(
+                samples, Sample(0).EventTime, Sample(90).EventTime));
+    }
+
+    [Fact]
+    public void Window_CountsMissingDataAtTheStart()
+    {
+        var samples = new[] { Sample(60), Sample(70), Sample(80), Sample(90) };
+
+        Assert.Equal(
+            40.0,
+            DataCompletenessCalculator.Calculate(
+                samples, Sample(0).EventTime, Sample(90).EventTime));
+    }
+
+    [Fact]
+    public void Window_IgnoresReadingsOutsideIt()
+    {
+        var samples = new[] { Sample(0), Sample(10), Sample(200) };
+
+        Assert.Equal(
+            100.0,
+            DataCompletenessCalculator.Calculate(
+                samples, Sample(0).EventTime, Sample(10).EventTime));
+    }
+
+    [Fact]
     public void DuplicateTimestamps_DoNotInflateCompleteness()
     {
         var samples = new[]

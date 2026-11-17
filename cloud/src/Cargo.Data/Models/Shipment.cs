@@ -31,7 +31,8 @@ public sealed record ShipmentSummary(
     string Verdict,
     string[] FlagTypes,
     DateTime? VerdictUpdatedAt,
-    string? ReviewOutcome);
+    string? ReviewOutcome,
+    int ExcursionCount);
 
 public sealed record ProductProfile(
     string ProfileId,
@@ -61,6 +62,7 @@ public sealed record ShipmentDetail(
     string[] FlagTypes,
     DateTime? VerdictUpdatedAt,
     string? ReviewOutcome,
+    int ExcursionCount,
     ProductProfile Profile,
     IReadOnlyList<Excursion> Excursions,
     IReadOnlyList<object> CoverageGaps,

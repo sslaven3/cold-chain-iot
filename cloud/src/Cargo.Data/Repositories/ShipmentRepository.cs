@@ -44,7 +44,9 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
                 s.verdict AS Verdict,
                 array_to_json(s.flag_types)::text AS FlagTypesJson,
                 s.verdict_updated_at AS VerdictUpdatedAt,
-                s.review_outcome AS ReviewOutcome
+                s.review_outcome AS ReviewOutcome,
+                (SELECT count(*)::int FROM excursions e
+                 WHERE e.shipment_id = s.shipment_id) AS ExcursionCount
             FROM shipments s
             JOIN carriers c ON c.carrier_id = s.carrier_id
             JOIN trucks t ON t.truck_id = s.truck_id
@@ -88,7 +90,8 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
             System.Text.Json.JsonSerializer.Deserialize<string[]>(
                 row.FlagTypesJson) ?? [],
             row.VerdictUpdatedAt,
-            row.ReviewOutcome);
+            row.ReviewOutcome,
+            row.ExcursionCount);
     }
 
     private sealed class ShipmentRow
@@ -117,6 +120,7 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
         public string FlagTypesJson { get; set; } = "[]";
         public DateTime? VerdictUpdatedAt { get; set; }
         public string? ReviewOutcome { get; set; }
+        public int ExcursionCount { get; set; }
     }
 
 
@@ -153,7 +157,9 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
             s.verdict AS Verdict,
             array_to_json(s.flag_types)::text AS FlagTypesJson,
             s.verdict_updated_at AS VerdictUpdatedAt,
-            s.review_outcome AS ReviewOutcome
+            s.review_outcome AS ReviewOutcome,
+            (SELECT count(*)::int FROM excursions e
+             WHERE e.shipment_id = s.shipment_id) AS ExcursionCount
         FROM shipments s
         JOIN carriers c ON c.carrier_id = s.carrier_id
         JOIN trucks t ON t.truck_id = s.truck_id
@@ -223,6 +229,7 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
             summary.FlagTypes,
             summary.VerdictUpdatedAt,
             summary.ReviewOutcome,
+            excursions.Count,
             profile,
             excursions,
             [],

@@ -17,6 +17,16 @@ public sealed class ShipmentEndpointTests(SeededDatabase db)
         var response = await client.GetAsync("/api/shipments/");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var json = JsonDocument.Parse(
+            await response.Content.ReadAsStringAsync());
+
+        // SHIP-0003 is seeded with a freeze excursion; SHIP-0009 hasn't departed.
+        var byId = json.RootElement.EnumerateArray()
+            .ToDictionary(s => s.GetProperty("shipmentId").GetString()!);
+
+        Assert.True(byId["SHIP-0003"].GetProperty("excursionCount").GetInt32() >= 1);
+        Assert.Equal(0, byId["SHIP-0009"].GetProperty("excursionCount").GetInt32());
     }
 
     [Fact]
@@ -60,6 +70,10 @@ public sealed class ShipmentEndpointTests(SeededDatabase db)
 
         Assert.Equal(JsonValueKind.Array, excursions.ValueKind);
         Assert.NotEmpty(excursions.EnumerateArray());
+
+        Assert.Equal(
+            excursions.GetArrayLength(),
+            shipment.GetProperty("excursionCount").GetInt32());
 
         var firstExcursion = excursions[0];
 

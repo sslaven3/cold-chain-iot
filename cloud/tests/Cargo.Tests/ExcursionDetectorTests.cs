@@ -169,8 +169,10 @@ public class ExcursionDetectorTests
     }
 
     [Fact]
-    public void GapGreaterThanOneMinute_SplitsExcursion()
+    public void GapInReadings_DoesNotEndExcursion()
     {
+        // 30 minutes with no readings (lost during an outage) is not
+        // evidence of recovery, so it stays one excursion.
         var samples = new[]
         {
         Sample(0, 31),
@@ -179,10 +181,26 @@ public class ExcursionDetectorTests
 
         var result = detector.Detect(samples, 0, 29.4);
 
-        Assert.Equal(2, result.Count);
-        Assert.Equal(samples[0].EventTime, result[0].EndedAt);
-        Assert.Equal(samples[1].EventTime, result[1].StartedAt);
-        Assert.Null(result[1].EndedAt);
+        var excursion = Assert.Single(result);
+        Assert.Equal(samples[0].EventTime, excursion.StartedAt);
+        Assert.Equal(samples[1].EventTime, excursion.LastObservedAt);
+        Assert.Equal(33, excursion.PeakValue);
+        Assert.Null(excursion.EndedAt);
+    }
+
+    [Fact]
+    public void GapThenInRange_EndsAtLastOutOfRangeReading()
+    {
+        var samples = new[]
+        {
+        Sample(0, 31),
+        Sample(30, 20)
+    };
+
+        var result = detector.Detect(samples, 0, 29.4);
+
+        var excursion = Assert.Single(result);
+        Assert.Equal(samples[0].EventTime, excursion.EndedAt);
     }
 
     [Fact]

@@ -204,6 +204,76 @@ public sealed class ExcursionRepositoryTests(SeededDatabase db)
     }
 
     [Fact]
+    public async Task BackfillMovingStartEarlier_UpdatesSameRow()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var shipmentId = await CreateTestShipmentAsync();
+
+        await using var dataSource =
+            NpgsqlDataSource.Create(db.ConnectionString);
+
+        var repository = new ExcursionRepository(dataSource);
+
+        // Found live from 12:05 ...
+        await repository.ReconcileAsync(
+            shipmentId,
+            "TRK-01",
+            [CreateExcursion(startSeconds: 300, lastObservedSeconds: 400)],
+            100,
+            ct);
+
+        var original = Assert.Single(
+            await repository.ListByShipmentAsync(shipmentId, ct));
+
+        // ... then buffered readings show it began at 12:02.
+        await repository.ReconcileAsync(
+            shipmentId,
+            "TRK-01",
+            [CreateExcursion(
+                startSeconds: 120,
+                lastObservedSeconds: 500,
+                buffered: true)],
+            100,
+            ct);
+
+        var updated = Assert.Single(
+            await repository.ListByShipmentAsync(shipmentId, ct));
+
+        Assert.Equal(original.Id, updated.Id);
+        Assert.Equal(original.DetectedAt, updated.DetectedAt);
+        Assert.Equal("live", updated.Detection);
+        Assert.Equal(
+            StartTime.AddSeconds(120).UtcDateTime,
+            updated.StartedAt);
+    }
+
+    [Fact]
+    public async Task CompletenessIsStoredPerExcursion()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var shipmentId = await CreateTestShipmentAsync();
+
+        await using var dataSource =
+            NpgsqlDataSource.Create(db.ConnectionString);
+
+        var repository = new ExcursionRepository(dataSource);
+
+        var first = CreateExcursion(startSeconds: 0, lastObservedSeconds: 20, closed: true);
+        var second = CreateExcursion(startSeconds: 600, lastObservedSeconds: 700);
+
+        await repository.ReconcileAsync(
+            shipmentId,
+            "TRK-01",
+            [first, second],
+            e => e == first ? 100 : 40,
+            ct);
+
+        var stored = await repository.ListByShipmentAsync(shipmentId, ct);
+
+        Assert.Equal(new[] { 100f, 40f }, stored.Select(e => e.DataCompletenessPct));
+    }
+
+    [Fact]
     public async Task BufferedExcursion_IsStoredAsRetroactive()
     {
         var ct = TestContext.Current.CancellationToken;

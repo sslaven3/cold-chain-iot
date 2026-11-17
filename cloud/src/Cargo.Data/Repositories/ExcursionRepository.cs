@@ -47,11 +47,29 @@ public sealed class ExcursionRepository(NpgsqlDataSource db)
     }
 
 
-    public async Task ReconcileAsync(
+    public Task ReconcileAsync(
         string shipmentId,
         string truckId,
         IReadOnlyList<DetectedExcursion> detected,
         double completenessPct,
+        CancellationToken ct)
+    {
+        return ReconcileAsync(
+            shipmentId, truckId, detected, _ => completenessPct, ct);
+    }
+
+    /// <summary>
+    /// Stores the detector's current view of a shipment's excursions. A stored
+    /// excursion is the same one as a detected excursion when they have the
+    /// same type and their time ranges overlap, so backfilled readings that
+    /// move the start earlier update the row (same id, detected_at and
+    /// detection) instead of replacing it.
+    /// </summary>
+    public async Task ReconcileAsync(
+        string shipmentId,
+        string truckId,
+        IReadOnlyList<DetectedExcursion> detected,
+        Func<DetectedExcursion, double> completenessPct,
         CancellationToken ct)
     {
         if (SeededShipments.Contains(shipmentId))
@@ -105,10 +123,13 @@ public sealed class ExcursionRepository(NpgsqlDataSource db)
         SELECT
             id AS Id,
             excursion_type AS ExcursionType,
-            started_at AS StartedAt
+            started_at AS StartedAt,
+            ended_at AS EndedAt,
+            last_observed_at AS LastObservedAt
         FROM excursions
         WHERE shipment_id = @ShipmentId
-          AND source = 'processor';
+          AND source = 'processor'
+        ORDER BY started_at;
         """;
 
         var existing = (await conn.QueryAsync<ExistingExcursion>(
@@ -127,16 +148,21 @@ public sealed class ExcursionRepository(NpgsqlDataSource db)
 
             ct.ThrowIfCancellationRequested();
 
-            var match = existing.FirstOrDefault(e =>
-                !matchedIds.Contains(e.Id) &&
-                e.ExcursionType == excursion.ExcursionType &&
-                e.StartedAt == excursion.StartedAt.UtcDateTime);
+            var match = existing
+                .Where(e =>
+                    !matchedIds.Contains(e.Id) &&
+                    e.ExcursionType == excursion.ExcursionType &&
+                    Overlaps(e, excursion))
+                .OrderBy(e => Math.Abs(
+                    (e.StartedAt - excursion.StartedAt.UtcDateTime).Ticks))
+                .FirstOrDefault();
 
             if (match is not null)
             {
                 const string updateSql = """
                 UPDATE excursions
-                SET ended_at = @EndedAt,
+                SET started_at = @StartedAt,
+                    ended_at = @EndedAt,
                     last_observed_at = @LastObservedAt,
                     peak_value = @PeakValue,
                     data_completeness_pct = @Completeness
@@ -149,11 +175,12 @@ public sealed class ExcursionRepository(NpgsqlDataSource db)
                     new
                     {
                         match.Id,
+                        StartedAt = excursion.StartedAt.UtcDateTime,
                         EndedAt = excursion.EndedAt?.UtcDateTime,
                         LastObservedAt =
                             excursion.LastObservedAt.UtcDateTime,
                         excursion.PeakValue,
-                        Completeness = completenessPct
+                        Completeness = completenessPct(excursion)
                     },
                     transaction: tx,
                     cancellationToken: ct));
@@ -210,7 +237,7 @@ public sealed class ExcursionRepository(NpgsqlDataSource db)
                         Detection = excursion.StartedBuffered
                             ? "retroactive"
                             : "live",
-                        Completeness = completenessPct
+                        Completeness = completenessPct(excursion)
                     },
                     transaction: tx,
                     cancellationToken: ct));
@@ -243,6 +270,26 @@ public sealed class ExcursionRepository(NpgsqlDataSource db)
         await tx.CommitAsync(ct);
     }
 
+    /// <summary>
+    /// Both ranges run from the first to the last out-of-range reading seen.
+    /// A re-run sees at least the readings the stored row was built from, so
+    /// the same excursion always overlaps its stored row.
+    /// </summary>
+    private static bool Overlaps(
+        ExistingExcursion stored,
+        DetectedExcursion detected)
+    {
+        var storedEnd = stored.EndedAt
+            ?? stored.LastObservedAt
+            ?? stored.StartedAt;
+
+        var detectedEnd = (detected.EndedAt
+            ?? detected.LastObservedAt).UtcDateTime;
+
+        return detected.StartedAt.UtcDateTime <= storedEnd
+            && stored.StartedAt <= detectedEnd;
+    }
+
     private sealed class ExistingExcursion
     {
         public long Id { get; set; }
@@ -250,6 +297,10 @@ public sealed class ExcursionRepository(NpgsqlDataSource db)
         public string ExcursionType { get; set; } = "";
 
         public DateTime StartedAt { get; set; }
+
+        public DateTime? EndedAt { get; set; }
+
+        public DateTime? LastObservedAt { get; set; }
     }
 
 }
