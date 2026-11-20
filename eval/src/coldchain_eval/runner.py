@@ -12,12 +12,14 @@ that can run `docker compose`. The truck-sim image must include Mode A (rebuild 
 
 from __future__ import annotations
 
+import contextlib
 import json
 import subprocess
 import time
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import IO
 
 from . import db
 from .modes import RunSpec
@@ -30,11 +32,18 @@ CONTAINER_SCENARIOS = "/app/eval-scenarios"
 SETTLE_S = 45  # the processor checks every 15 s; wait for at least two passes
 
 
-def compose(*args: str, timeout: float | None = None) -> None:
-    subprocess.run(["docker", "compose", *args], check=True, timeout=timeout)
+def compose(*args: str, timeout: float | None = None, stdout: IO | None = None) -> None:
+    subprocess.run(["docker", "compose", *args], check=True, timeout=timeout,
+                   stdout=stdout, stderr=subprocess.STDOUT if stdout else None)
 
 
-def run_batch(specs: list[RunSpec], speed: float, dry_run: bool = False) -> list[str]:
+def shipment_id_for(name: str) -> str:
+    return db.SHIPMENT_PREFIX + name.removeprefix("eval_").upper()
+
+
+def run_batch(specs: list[RunSpec], speed: float, dry_run: bool = False,
+              quiet: bool = False) -> list[str]:
+    """quiet sends the simulator's own output to eval/runs/<batch>/<run>.log (live demo)."""
     batch = datetime.now(UTC).strftime("%Y%m%dt%H%M")
     scenario_dir = (RUNS_DIR / batch / "scenarios").resolve()
     scenario_dir.mkdir(parents=True, exist_ok=True)
@@ -56,29 +65,34 @@ def run_batch(specs: list[RunSpec], speed: float, dry_run: bool = False) -> list
         compose("stop", "truck-sim")
         try:
             for p in plans:
-                _run_one(conn, p, scenario_dir, speed)
+                log = scenario_dir.parent / f"{p.name}.log" if quiet else None
+                _run_one(conn, p, scenario_dir, speed, log)
                 names.append(p.name)
         finally:
             compose("start", "truck-sim")
     return names
 
 
-def _run_one(conn, p: PlannedRun, scenario_dir: Path, speed: float) -> None:
-    shipment_id = db.SHIPMENT_PREFIX + p.name.removeprefix("eval_").upper()
+def _run_one(conn, p: PlannedRun, scenario_dir: Path, speed: float,
+             log: Path | None = None) -> None:
+    shipment_id = shipment_id_for(p.name)
     db.insert_shipment(conn, shipment_id, EVAL_TRUCK, p.start, p.end, p.scenario["description"])
     print(f"[{datetime.now(UTC):%H:%M:%S}] {p.name}: mode {p.spec.mode}, "
-          f"{p.duration_min} sim min at {speed:g}x", flush=True)
+          f"{p.duration_min} sim min at {speed:g}x, shipment {shipment_id}", flush=True)
+    if log:
+        print(f"  simulator output: {log}", flush=True)
     wall_limit = p.duration_min * 60 / speed + 120
-    compose("run", "--rm", "--no-deps",
-            "-e", f"SIM_SCENARIO={p.name}",
-            "-e", f"SCENARIO_DIR={CONTAINER_SCENARIOS}",
-            "-e", f"UPLINK_MODE={p.spec.mode}",
-            "-e", f"SIM_SPEED={speed:g}",
-            "-e", f"NUM_TRUCKS={p.spec.num_trucks}",
-            # a fresh, throwaway buffer: never the live fleet's buffer volume
-            "-e", "BUFFER_DIR=/tmp/buffers",
-            "-v", f"{scenario_dir}:{CONTAINER_SCENARIOS}:ro",
-            "truck-sim", timeout=wall_limit)
+    with log.open("w") if log else contextlib.nullcontext() as out:
+        compose("run", "--rm", "--no-deps",
+                "-e", f"SIM_SCENARIO={p.name}",
+                "-e", f"SCENARIO_DIR={CONTAINER_SCENARIOS}",
+                "-e", f"UPLINK_MODE={p.spec.mode}",
+                "-e", f"SIM_SPEED={speed:g}",
+                "-e", f"NUM_TRUCKS={p.spec.num_trucks}",
+                # a fresh, throwaway buffer: never the live fleet's buffer volume
+                "-e", "BUFFER_DIR=/tmp/buffers",
+                "-v", f"{scenario_dir}:{CONTAINER_SCENARIOS}:ro",
+                "truck-sim", timeout=wall_limit, stdout=out)
     time.sleep(SETTLE_S)
     manifest = {
         "name": p.name, "spec": asdict(p.spec), "speed": speed, "shipment_id": shipment_id,

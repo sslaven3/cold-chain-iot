@@ -3,6 +3,8 @@
     coldchain-eval plan                       # print the run matrix
     coldchain-eval run [--dry-run] [--speed 30] [--only N]
                                               # execute the matrix and score every run
+    coldchain-eval demo [--speed 60] [--mode B] [--outage 60] [--offset 5]
+                                              # one run for the live demo (scripts/demo.sh)
     coldchain-eval score <name>               # re-score one run from its manifest
     coldchain-eval summarize [--batch B]      # scored runs -> eval/results/summary/*.csv
     coldchain-eval cleanup                    # delete EVAL- shipments and their excursions
@@ -13,7 +15,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from .modes import matrix
+from .modes import NUM_TRUCKS, SEEDS, Mode, RunSpec, matrix
 
 
 def main() -> None:
@@ -27,6 +29,15 @@ def main() -> None:
                      help="simulated seconds per wall-clock second (default 30)")
     run.add_argument("--only", type=int, metavar="N",
                      help="run only the first N specs of the matrix (a quick check)")
+    # The default is the matrix's B/60/+5 case: the heat soak crosses the limit 5 min into
+    # a 60 min outage, so only the replayed readings show it (detection: retroactive).
+    # At 60x the run takes under 3 minutes, plus the processor's settle time.
+    demo = sub.add_parser("demo", help="one heat-soak run for the live demo")
+    demo.add_argument("--speed", type=float, default=60.0)
+    demo.add_argument("--mode", choices=[Mode.A.value, Mode.B.value], default=Mode.B.value)
+    demo.add_argument("--outage", type=int, default=60, metavar="MIN")
+    demo.add_argument("--offset", type=int, default=5, metavar="MIN",
+                      help="excursion start relative to the outage start")
     score = sub.add_parser("score")
     score.add_argument("name")
     summarize = sub.add_parser("summarize")
@@ -44,6 +55,10 @@ def main() -> None:
         from .runner import run_batch
         specs = matrix()[: args.only] if args.only else matrix()
         run_batch(specs, args.speed, args.dry_run)
+    elif args.cmd == "demo":
+        from .runner import run_batch
+        spec = RunSpec(Mode(args.mode), args.outage, args.offset, NUM_TRUCKS[0], SEEDS[0])
+        run_batch([spec], args.speed, quiet=True)
     elif args.cmd == "score":
         from .runner import score_run
         score_run(args.name)

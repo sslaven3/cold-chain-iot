@@ -86,7 +86,12 @@ count gaps from the first seq it saw.
 
 For check-ins, `bash scripts/demo.sh` (on the VPS, needs tmux) runs all of this in one
 split-screen tmux session: truck-watch, the ingest log and the database update live
-while a narrator pane walks through a network cut and restore.
+while a narrator pane walks through a network cut and restore. It ends with the headline:
+a heat soak on TRK-07 during an outage, caught retroactively after reconnect
+(`coldchain-eval demo`, see `../eval/README.md`). `DEMO_HEAT=0` skips that part. On one
+screen, give the terminal half and the dashboard the other: under 180 columns the script
+switches to a compact layout with just the narrator and database panes
+(`DEMO_LAYOUT=full` or `compact` overrides it).
 
 ## Weather, outages, and scenarios
 

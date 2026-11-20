@@ -22,7 +22,7 @@ eval/
 │   ├── summary.py          # scored runs -> one CSV
 │   ├── metrics.py          # small shared formulas
 │   ├── proxy_vs_sensor.py  # stretch: SENG564 NOAA rule vs. in-truck sensor verdict
-│   └── cli.py              # coldchain-eval plan | run | score | summarize | cleanup
+│   └── cli.py              # coldchain-eval plan | run | demo | score | summarize | cleanup
 ├── results/summary/        # curated result tables (committed)
 ├── figures/                # charts for slides and the report (committed)
 └── tests/
@@ -96,4 +96,16 @@ running after you log out.
 
 Scored runs land in `eval/results/raw/` (gitignored); `summarize` writes
 `eval/results/summary/mode_comparison_<batch>.csv`, which is committed with the report.
+
+## The live demo run
+
+`coldchain-eval demo` runs one case of the matrix at 60x for the check-in demo
+(`scripts/demo.sh` runs it as its last steps): Mode B, a 60 min outage, and an excursion
+that starts 5 min into it. TRK-07's cargo crosses the limit only while it is offline, so
+the excursion is found from the replayed readings and stored as `retroactive`. It takes
+about 4 minutes, including the settle time, and pauses the live fleet like any run. The
+simulator's output goes to `eval/runs/<batch>/<run>.log`, so only the harness lines and
+the score are printed. `--mode`, `--outage`, `--offset` and `--speed` change the case.
+
+The shipment is an ordinary `EVAL-` shipment, so `cleanup` removes it with the rest.
 
