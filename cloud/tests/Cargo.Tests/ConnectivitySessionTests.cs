@@ -102,7 +102,7 @@ public sealed class ConnectivitySessionRepositoryTests : IAsyncLifetime
         var s = await Sessions(dataSource, ct);
         Assert.Equal(3, s.Count);
         Assert.Equal(("online", "status", "b1", T0.UtcDateTime, T0.AddMinutes(10).UtcDateTime), (s[0].State, s[0].Source, s[0].Boot, s[0].Start, s[0].End));
-        Assert.Equal(("offline", "lwt", T0.AddMinutes(10).UtcDateTime, T0.AddMinutes(30).UtcDateTime), (s[1].State, s[1].Source, s[1].Start, s[1].End.Value));
+        Assert.Equal(("offline", "status", T0.AddMinutes(10).UtcDateTime, (DateTime?)T0.AddMinutes(30).UtcDateTime), (s[1].State, s[1].Source, s[1].Start, s[1].End));
         Assert.Equal(("online", T0.AddMinutes(30).UtcDateTime, (DateTime?)null), (s[2].State, s[2].Start, s[2].End));
     }
 
@@ -121,5 +121,229 @@ public sealed class ConnectivitySessionRepositoryTests : IAsyncLifetime
         Assert.Equal(2, s.Count);
         Assert.Equal(("b1", T0.AddMinutes(5).UtcDateTime), (s[0].Boot, s[0].End!.Value));
         Assert.Equal(("b2", (DateTime?)null), (s[1].Boot, s[1].End));
+    }
+
+    [Fact]
+    public async Task Online_status_timestamp_is_normalized_to_utc()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var dataSource =
+            NpgsqlDataSource.Create(_db.GetConnectionString());
+
+        var repo = new ConnectivitySessionRepository(dataSource);
+
+        var eventTime = T0.ToOffset(TimeSpan.FromHours(-5));
+        var receivedAt = T0.AddMinutes(2);
+
+        var status = Status("online") with
+        {
+            At = eventTime
+        };
+
+        Assert.Equal(
+            1,
+            await repo.ApplyStatusAsync(status, receivedAt, ct));
+
+        var s = Assert.Single(await Sessions(dataSource, ct));
+
+        Assert.Equal("online", s.State);
+        Assert.Equal(T0.UtcDateTime, s.Start);
+        Assert.Null(s.End);
+    }
+
+    [Fact]
+    public async Task Offline_status_uses_receipt_time_not_payload_time()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var dataSource =
+            NpgsqlDataSource.Create(_db.GetConnectionString());
+
+        var repo = new ConnectivitySessionRepository(dataSource);
+
+        Assert.Equal(
+            1,
+            await repo.ApplyStatusAsync(Status("online"), T0, ct));
+
+        var offlineAt = T0.AddMinutes(10);
+
+        var offline = Status("offline") with
+        {
+            At = T0.AddMinutes(2)
+        };
+
+        Assert.Equal(
+            1,
+            await repo.ApplyStatusAsync(
+                offline,
+                offlineAt.ToOffset(TimeSpan.FromHours(-5)),
+                ct));
+
+        var s = await Sessions(dataSource, ct);
+
+        Assert.Equal(2, s.Count);
+        Assert.Equal(offlineAt.UtcDateTime, s[0].End);
+        Assert.Equal(offlineAt.UtcDateTime, s[1].Start);
+        Assert.Equal("offline", s[1].State);
+        Assert.Equal("status", s[1].Source);
+        Assert.Null(s[1].End);
+    }
+
+    [Fact]
+    public async Task Stale_online_status_does_not_reopen_session()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var dataSource =
+            NpgsqlDataSource.Create(_db.GetConnectionString());
+
+        var repo = new ConnectivitySessionRepository(dataSource);
+
+        Assert.Equal(
+            1,
+            await repo.ApplyStatusAsync(Status("online"), T0, ct));
+
+        Assert.Equal(
+            1,
+            await repo.ApplyStatusAsync(
+                Status("offline"), T0.AddMinutes(10), ct));
+
+        var staleOnline = Status("online") with
+        {
+            At = T0.AddMinutes(5)
+        };
+
+        Assert.Equal(
+            0,
+            await repo.ApplyStatusAsync(
+                staleOnline, T0.AddMinutes(20), ct));
+
+        var s = await Sessions(dataSource, ct);
+
+        Assert.Equal(2, s.Count);
+        Assert.Equal("online", s[0].State);
+        Assert.Equal(T0.AddMinutes(10).UtcDateTime, s[0].End);
+        Assert.Equal("offline", s[1].State);
+        Assert.Equal(T0.AddMinutes(10).UtcDateTime, s[1].Start);
+        Assert.Null(s[1].End);
+    }
+
+    [Fact]
+    public async Task Valid_reconnect_is_accepted_after_stale_status()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var dataSource =
+            NpgsqlDataSource.Create(_db.GetConnectionString());
+
+        var repo = new ConnectivitySessionRepository(dataSource);
+
+        Assert.Equal(
+            1,
+            await repo.ApplyStatusAsync(Status("online"), T0, ct));
+
+        Assert.Equal(
+            1,
+            await repo.ApplyStatusAsync(
+                Status("offline"), T0.AddMinutes(10), ct));
+
+        var staleOnline = Status("online") with
+        {
+            At = T0.AddMinutes(5)
+        };
+
+        Assert.Equal(
+            0,
+            await repo.ApplyStatusAsync(
+                staleOnline, T0.AddMinutes(20), ct));
+
+        var reconnect = Status("online") with
+        {
+            At = T0.AddMinutes(30)
+        };
+
+        Assert.Equal(
+            1,
+            await repo.ApplyStatusAsync(
+                reconnect, T0.AddMinutes(31), ct));
+
+        var s = await Sessions(dataSource, ct);
+
+        Assert.Equal(3, s.Count);
+
+        Assert.Equal("online", s[0].State);
+        Assert.Equal(T0.UtcDateTime, s[0].Start);
+        Assert.Equal(T0.AddMinutes(10).UtcDateTime, s[0].End);
+
+        Assert.Equal("offline", s[1].State);
+        Assert.Equal(T0.AddMinutes(10).UtcDateTime, s[1].Start);
+        Assert.Equal(T0.AddMinutes(30).UtcDateTime, s[1].End);
+
+        Assert.Equal("online", s[2].State);
+        Assert.Equal(T0.AddMinutes(30).UtcDateTime, s[2].Start);
+        Assert.Null(s[2].End);
+    }
+
+    [Fact]
+    public async Task Concurrent_initial_status_messages_create_only_one_session()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var dataSource =
+            NpgsqlDataSource.Create(_db.GetConnectionString());
+
+        var repo = new ConnectivitySessionRepository(dataSource);
+
+        var operations = Enumerable.Range(0, 8)
+            .Select(_ => repo.ApplyStatusAsync(
+                Status("online"), T0, ct))
+            .ToArray();
+
+        var results = await Task.WhenAll(operations);
+
+        Assert.Equal(1, results.Count(r => r == 1));
+        Assert.Equal(7, results.Count(r => r == 0));
+
+        var s = Assert.Single(await Sessions(dataSource, ct));
+
+        Assert.Equal("online", s.State);
+        Assert.Equal("b1", s.Boot);
+        Assert.Equal(T0.UtcDateTime, s.Start);
+        Assert.Null(s.End);
+    }
+
+    [Fact]
+    public async Task Concurrent_offline_transitions_create_only_one_new_session()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var dataSource =
+            NpgsqlDataSource.Create(_db.GetConnectionString());
+
+        var repo = new ConnectivitySessionRepository(dataSource);
+
+        Assert.Equal(
+            1,
+            await repo.ApplyStatusAsync(Status("online"), T0, ct));
+
+        var offlineAt = T0.AddMinutes(10);
+
+        var operations = Enumerable.Range(0, 8)
+            .Select(_ => repo.ApplyStatusAsync(
+                Status("offline"), offlineAt, ct))
+            .ToArray();
+
+        var results = await Task.WhenAll(operations);
+
+        Assert.Equal(1, results.Count(r => r == 1));
+        Assert.Equal(7, results.Count(r => r == 0));
+
+        var s = await Sessions(dataSource, ct);
+
+        Assert.Equal(2, s.Count);
+
+        Assert.Equal("online", s[0].State);
+        Assert.Equal(T0.UtcDateTime, s[0].Start);
+        Assert.Equal(offlineAt.UtcDateTime, s[0].End);
+
+        Assert.Equal("offline", s[1].State);
+        Assert.Equal(offlineAt.UtcDateTime, s[1].Start);
+        Assert.Equal("status", s[1].Source);
+        Assert.Null(s[1].End);
     }
 }

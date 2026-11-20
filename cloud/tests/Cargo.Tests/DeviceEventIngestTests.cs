@@ -107,4 +107,66 @@ public sealed class DeviceEventRepositoryTests : IAsyncLifetime
         Assert.Equal("pothole", row.GetString(4));
         Assert.Equal(DateTime.Parse("2026-11-20T02:00:00Z").ToUniversalTime(), row.GetDateTime(5).ToUniversalTime());
     }
+
+    [Fact]
+    public async Task Event_timestamps_with_offsets_are_normalized_to_utc()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        await using var dataSource =
+            NpgsqlDataSource.Create(_db.GetConnectionString());
+
+        var repo = new DeviceEventRepository(dataSource);
+
+        var eventTime =
+            DateTimeOffset.Parse("2026-11-20T02:00:00-05:00");
+
+        var sentTime =
+            DateTimeOffset.Parse("2026-11-20T02:05:00-05:00");
+
+        var deviceEvent = new DeviceEventMessage(
+            1,
+            "TRK-03",
+            "b9",
+            42,
+            eventTime,
+            sentTime,
+            true,
+            null,
+            "shock",
+            3.25,
+            "pothole");
+
+        Assert.Equal(
+            1,
+            await repo.InsertAsync(deviceEvent, ct));
+
+        await using var conn =
+            await dataSource.OpenConnectionAsync(ct);
+
+        await using var cmd = new NpgsqlCommand(
+            """
+        SELECT event_time, sent_time
+        FROM device_events
+        WHERE truck_id = 'TRK-03'
+          AND boot_id = 'b9'
+          AND seq = 42
+        """,
+            conn);
+
+        await using var row =
+            await cmd.ExecuteReaderAsync(ct);
+
+        Assert.True(await row.ReadAsync(ct));
+
+        Assert.Equal(
+            eventTime.UtcDateTime,
+            row.GetDateTime(0));
+
+        Assert.Equal(
+            sentTime.UtcDateTime,
+            row.GetDateTime(1));
+
+        Assert.False(await row.ReadAsync(ct));
+    }
 }

@@ -25,8 +25,19 @@ public sealed class ConnectivitySessionRepository(NpgsqlDataSource db)
         await using var conn = await db.OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
 
+        // Serialize connectivity session transitions per truck,
+        // including when no existing session row is available to lock.
+        await conn.ExecuteAsync(new CommandDefinition("""
+            SELECT pg_advisory_xact_lock(
+            hashtextextended(@TruckId, 0)
+            );
+            """,
+            new { status.TruckId },
+            transaction: tx,
+            cancellationToken: ct));
+
         OpenSession? open = await conn.QuerySingleOrDefaultAsync<OpenSession>(new CommandDefinition("""
-            SELECT id AS Id, state AS State, boot_id AS BootId
+            SELECT id AS Id, state AS State, boot_id AS BootId, started_at AS StartedAt
             FROM connectivity_sessions
             WHERE truck_id = @TruckId AND ended_at IS NULL
             ORDER BY started_at DESC, id DESC
@@ -41,7 +52,17 @@ public sealed class ConnectivitySessionRepository(NpgsqlDataSource db)
             return 0;
         }
 
-        DateTimeOffset at = status.State == "online" && status.At is not null ? status.At.Value : receivedAt;
+        DateTimeOffset at =
+    (status.State == "online" && status.At is not null
+        ? status.At.Value
+        : receivedAt)
+    .ToUniversalTime();
+
+        if (open is not null && at.UtcDateTime < open.StartedAt)
+        {
+            await tx.CommitAsync(ct);
+            return 0;
+        }
 
         if (open is not null)
         {
@@ -61,12 +82,18 @@ public sealed class ConnectivitySessionRepository(NpgsqlDataSource db)
                 BootId = status.BootId ?? open?.BootId,
                 status.State,
                 At = at,
-                Source = status.State == "offline" ? "lwt" : "status",
-            }, tx, cancellationToken: ct));
+            // The status contract does not distinguish a graceful
+            // disconnect from a broker-generated Last Will.
+            Source = "status"
+        }, tx, cancellationToken: ct));
 
         await tx.CommitAsync(ct);
         return 1;
     }
 
-    private sealed record OpenSession(long Id, string State, string? BootId);
+    private sealed record OpenSession(
+    long Id,
+    string State,
+    string? BootId,
+    DateTime StartedAt);
 }

@@ -1,5 +1,4 @@
 using Cargo.Data.Repositories;
-using global::Cargo.Data.Repositories;
 
 namespace Cargo.Api.Endpoints;
 

@@ -63,8 +63,8 @@ public sealed class ReadingRepository(NpgsqlDataSource db)
             reading.TruckId,
             reading.BootId,
             reading.Seq,
-            reading.EventTime,
-            reading.SentTime,
+            EventTime = reading.EventTime.ToUniversalTime(),
+            SentTime = reading.SentTime.ToUniversalTime(),
             reading.Buffered,
             reading.ShipmentId,
             CargoTempC = reading.CargoTempC

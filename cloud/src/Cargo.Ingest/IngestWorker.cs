@@ -226,6 +226,19 @@ public sealed class IngestWorker(
         }
 
         (string truckId, string kind, string detail) = describe(messageData);
+
+        if (!MqttTopicValidator.TopicMatchesTruck(topic, truckId))
+        {
+            logger.LogWarning(
+                "Rejected message on topic {Topic}: " +
+                "invalid topic or mismatched payload truck ID {TruckId}.",
+                topic,
+                truckId);
+
+            await message.AcknowledgeAsync(CancellationToken.None);
+            return;
+        }
+
         try
         {
             int rowsAffected = await insert(messageData, CancellationToken.None);
