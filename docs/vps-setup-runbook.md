@@ -303,6 +303,35 @@ it inserts, so it is safe to leave on. To load it once without changing `.env`:
 docker compose run --rm --no-deps -e SEED_DEV_DATA=true migrate
 ```
 
+### 10a. MQTT passwords and certificates
+
+The broker has two listeners. Trucks and `cargo-ingest` log in on **8883 with X.509 client
+certificates**: each certificate's CN (`TRK-01`, ..., `cargo-ingest`) becomes the MQTT
+username, so `infra/mosquitto/acl` applies by truck id and no password is sent. Port
+**1883 keeps passwords** for the cloud-side tools only (`truck-watch`, `scripts/demo.sh`, the
+integration tests). Both are bound to `127.0.0.1` and the Docker networks; neither is open
+in the firewall.
+
+Run both scripts as `coldchain`, from the repo folder, after `.env` is filled in:
+
+```bash
+sh scripts/make-mqtt-passwd.sh   # infra/mosquitto/passwd, from the .env passwords
+sh scripts/make-mqtt-certs.sh    # infra/mosquitto/certs/: CA, broker, TRK-01..NUM_TRUCKS, ingest
+docker compose up -d             # or: docker compose restart mosquitto cargo-ingest truck-sim
+docker compose logs mosquitto | grep "New client"   # u'TRK-01' ... u'cargo-ingest'
+```
+
+Both outputs are gitignored. `make-mqtt-certs.sh` keeps what already exists, so rerun it
+after raising `NUM_TRUCKS` and it only adds the new trucks. The CA key
+(`infra/mosquitto/certs/ca/ca.key`) is never mounted into a container, and the `certs/`
+folder is mode 0700, so other users on the server can't read any of it. Certificates last
+365 days (the CA 3 years); `rm -rf infra/mosquitto/certs` and rerun to start over with a
+new CA.
+
+To roll the trucks back to passwords without a code change, set `MQTT_PORT: "1883"` and
+`MQTT_TLS_DIR: ""` for `truck-sim` in `docker-compose.yml`; for ingest, `Mqtt__Port: "1883"`,
+`Mqtt__Password: ${MQTT_INGEST_PASSWORD}`, and no `Mqtt__CertFile`.
+
 ---
 
 ## Step 11: Final checklist
@@ -317,6 +346,7 @@ docker compose run --rm --no-deps -e SEED_DEV_DATA=true migrate
 - [ ] `getenforce` → Enforcing
 - [ ] `timedatectl` → UTC, clock synchronized
 - [ ] `/opt/cold-chain` owned by `coldchain:coldchain`, mode `drwxrwsr-x`
+- [ ] `infra/mosquitto/passwd` and `infra/mosquitto/certs/` exist (Step 10a), and `git status` doesn't list them
 
 ---
 

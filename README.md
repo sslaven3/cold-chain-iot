@@ -23,7 +23,7 @@ still show up), and never reports a missing stretch of data as "safe".
 | [`db/`](db/) | SQL-first schema (`migrations/*.sql`), migrate script, dev seed data + [schema tour](db/seed/README.md) | co-owned |
 | [`contracts/`](contracts/) | MQTT payload JSON Schemas, topic map, OpenAPI snapshot | co-owned |
 | [`infra/`](infra/) | Mosquitto and Caddy configs (Prometheus and Grafana are stretch) | Sean |
-| [`scripts/`](scripts/) | MQTT password generation, network-cut demo tooling | Sean |
+| [`scripts/`](scripts/) | MQTT password and certificate generation, network-cut demo tooling | Sean |
 | [`hardware/`](hardware/) | Optional ESP32 "truck" (stretch goal) | anyone |
 | [`docs/`](docs/) | Plan, runbook, report material | everyone |
 
@@ -39,6 +39,7 @@ the .NET 10 SDK and Node 22.
 ```bash
 cp .env.example .env                 # then replace every REPLACE_ME (instructions inside)
 sh scripts/make-mqtt-passwd.sh       # generates infra/mosquitto/passwd (gitignored)
+sh scripts/make-mqtt-certs.sh        # MQTT CA and per-truck client certificates (gitignored)
 docker compose up -d --build
 docker compose ps
 ```

@@ -48,6 +48,19 @@ The `appsettings.json` connection strings point at `localhost` with placeholder
 passwords; override them with user secrets or environment variables
 (`ConnectionStrings__Postgres`, `Mqtt__Password`). Compose sets these from `.env`.
 
+Ingest's MQTT login: with `Mqtt__CertFile` and `Mqtt__KeyFile` set (PEM files from
+`scripts/make-mqtt-certs.sh`), it connects over TLS with that client certificate and sends
+no password. `Mqtt__CaFile` pins the broker's CA; leave it empty for a broker with a public
+certificate, like Azure Event Grid. Compose does this on port 8883. Without `CertFile`,
+ingest uses `Mqtt__Username` and `Mqtt__Password` on plain MQTT, as before. From the host:
+
+```bash
+Mqtt__Port=8883 Mqtt__CaFile=infra/mosquitto/certs/ingest/ca.crt \
+Mqtt__CertFile=infra/mosquitto/certs/ingest/cargo-ingest.crt \
+Mqtt__KeyFile=infra/mosquitto/certs/ingest/cargo-ingest.key \
+dotnet run --project cloud/src/Cargo.Ingest
+```
+
 ## Conventions
 
 - The schema lives in `db/migrations/*.sql`, not in C#. No EF Core migrations.
