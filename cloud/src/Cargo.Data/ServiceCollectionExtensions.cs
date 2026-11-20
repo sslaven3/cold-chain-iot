@@ -22,6 +22,7 @@ public static class ServiceCollectionExtensions
         services.AddNpgsqlDataSource(connectionString);
         services.AddSingleton<TruckRepository>();
         services.AddSingleton<ReadingRepository>();
+        services.AddSingleton<DeviceEventRepository>();
         services.AddScoped<ShipmentRepository>();
         services.AddSingleton<ExcursionRepository>();
         return services;

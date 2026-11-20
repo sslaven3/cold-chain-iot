@@ -21,6 +21,10 @@
                  Link="contracts\telemetry.schema.json"
                  CopyToOutputDirectory="PreserveNewest"
                  CopyToPublishDirectory="PreserveNewest" />
+        <Content Include="..\..\..\contracts\event.schema.json"
+                 Link="contracts\event.schema.json"
+                 CopyToOutputDirectory="PreserveNewest"
+                 CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
 
 </Project>

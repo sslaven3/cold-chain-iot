@@ -16,7 +16,7 @@ using Npgsql.Replication;
 namespace Cargo.Ingest;
 
 /// <summary>
-/// Subscribes to every truck topic and writes readings to TimescaleDB.
+/// Subscribes to every truck topic and writes readings and device events to TimescaleDB.
 ///
 /// TODO (Nov 4 demo, Leo), per architecture doc section 2 "Ingest correctness notes":
 ///   1. Connect with MQTTnet: MQTT v5, CleanStart = false, SessionExpiryInterval set,
@@ -28,14 +28,16 @@ namespace Cargo.Ingest;
 ///   5. INSERT ... SELECT FROM unnest(@arrays) ON CONFLICT DO NOTHING; rows affected vs.
 ///      batch size gives the duplicate count for ingest_stats.
 ///   6. After commit: NOTIFY readings_ingested with truck id and event_time range.
-///   7. status topic -> connectivity_sessions; events topic -> device_events.
+///   7. status topic -> connectivity_sessions. (events topic -> device_events is done.)
 /// </summary>
 public sealed class IngestWorker(
     ILogger<IngestWorker> logger,
     IOptions<MqttOptions> mqtt,
     IOptions<IngestOptions> ingest,
     ReadingRepository readingRepository,
-    TelemetryValidator telemetryValidator) : BackgroundService
+    DeviceEventRepository deviceEventRepository,
+    TelemetryValidator telemetryValidator,
+    DeviceEventValidator deviceEventValidator) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -142,28 +144,48 @@ public sealed class IngestWorker(
     private static readonly TimeSpan MinRetryDelay = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(30);
 
-    private async Task ProcessMessage(MqttApplicationMessageReceivedEventArgs message)
+    private Task ProcessMessage(MqttApplicationMessageReceivedEventArgs message)
     {
         message.AutoAcknowledge = false;
 
         string topic = message.ApplicationMessage.Topic;
 
-        //Acknowledge and ignore non-telemetry topics for now
-        if (!topic.EndsWith("/telemetry", StringComparison.Ordinal))
+        if (topic.EndsWith("/telemetry", StringComparison.Ordinal))
         {
-            logger.LogDebug("[Topic Routing] Ignoring unsupported MQTT topic: {Topic}", topic);
-
-            await message.AcknowledgeAsync(CancellationToken.None);
-            return;
+            return Store<TelemetryMessage>(message, telemetryValidator,
+                (reading, ct) => readingRepository.InsertAsync(reading, ct),
+                reading => (reading.TruckId, reading.Seq, "telemetry"));
         }
 
-        byte[] telemetryData = message.ApplicationMessage.Payload.ToArray();
-        bool isValid = telemetryValidator.Validate(telemetryData);
+        if (topic.EndsWith("/events", StringComparison.Ordinal))
+        {
+            return Store<DeviceEventMessage>(message, deviceEventValidator,
+                (deviceEvent, ct) => deviceEventRepository.InsertAsync(deviceEvent, ct),
+                deviceEvent => (deviceEvent.TruckId, deviceEvent.Seq, $"{deviceEvent.Type} event"));
+        }
+
+        // Acknowledge and ignore other topics for now (status -> connectivity_sessions is TODO 7)
+        logger.LogDebug("[Topic Routing] Ignoring unsupported MQTT topic: {Topic}", topic);
+        return message.AcknowledgeAsync(CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Validate, deserialize, and insert one message; ack it once it is stored or known bad.
+    /// A failed insert is left unacknowledged so the broker redelivers it.
+    /// </summary>
+    private async Task Store<T>(
+        MqttApplicationMessageReceivedEventArgs message,
+        ContractValidator validator,
+        Func<T, CancellationToken, Task<int>> insert,
+        Func<T, (string TruckId, long Seq, string Kind)> describe) where T : class
+    {
+        string topic = message.ApplicationMessage.Topic;
+        byte[] data = message.ApplicationMessage.Payload.ToArray();
 
         //Acknowledge and ignore invalid messages
-        if (!isValid)
+        if (!validator.Validate(data))
         {
-            logger.LogWarning("[Fork] Rejected invalid telemetry on topic {Topic}", topic);
+            logger.LogWarning("[Fork] Rejected invalid message on topic {Topic}", topic);
 
             await message.AcknowledgeAsync(CancellationToken.None);
             return;
@@ -171,55 +193,46 @@ public sealed class IngestWorker(
 
         logger.LogDebug("Received message on topic: {Topic}", topic);
 
-        var payload = message.ApplicationMessage.Payload;
-        TelemetryMessage? messageData;
-
+        T? messageData;
         try
         {
-            var reader = new Utf8JsonReader(payload);
-            messageData = JsonSerializer.Deserialize<TelemetryMessage>(ref reader, TelemetryJson.Options);
+            messageData = JsonSerializer.Deserialize<T>(data, TelemetryJson.Options);
         }
-        catch(JsonException ex)
+        catch (JsonException ex)
         {
             logger.LogWarning(ex, "[Fork] JSON deserialization failed on topic {Topic}", topic);
 
             await message.AcknowledgeAsync(CancellationToken.None);
-
             return;
         }
 
         if (messageData == null)
         {
-            logger.LogWarning($"[Fork] Deserialized message data was null.");
+            logger.LogWarning("[Fork] Deserialized message data was null on topic {Topic}", topic);
 
             await message.AcknowledgeAsync(CancellationToken.None);
-
             return;
         }
 
+        (string truckId, long seq, string kind) = describe(messageData);
         try
         {
-            int rowsAffected = await readingRepository.InsertAsync(messageData, CancellationToken.None);
+            int rowsAffected = await insert(messageData, CancellationToken.None);
 
+            // demo.sh parses "Persisted telemetry for <truck>, seq <n>. Rows affected: <n>".
             logger.LogInformation(
-                "Persisted telemetry for {TruckId}, seq {Seq}. Rows affected: {Rows}",
-                messageData.TruckId,
-                messageData.Seq,
-                rowsAffected);
+                "Persisted {Kind} for {TruckId}, seq {Seq}. Rows affected: {Rows}",
+                kind, truckId, seq, rowsAffected);
 
             await message.AcknowledgeAsync(CancellationToken.None);
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                ex,
-                "[Fork] Failed to persist or acknowledge telemetry for {TruckId}, seq {Seq}",
-                messageData.TruckId,
-                messageData.Seq);
+            logger.LogError(ex, "[Fork] Failed to persist or acknowledge {Kind} for {TruckId}, seq {Seq}",
+                kind, truckId, seq);
 
             // No additional acknowledgement here.
         }
-
     }
 
     private async Task ConnectAndSubscribe(IMqttClient mqttClient, MqttClientOptions mqttClientOptions,
