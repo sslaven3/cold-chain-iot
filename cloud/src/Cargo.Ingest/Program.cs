@@ -9,6 +9,7 @@ builder.Services.Configure<MqttOptions>(builder.Configuration.GetSection(MqttOpt
 builder.Services.Configure<IngestOptions>(builder.Configuration.GetSection(IngestOptions.Section));
 builder.Services.AddSingleton<TelemetryValidator>();
 builder.Services.AddSingleton<DeviceEventValidator>();
+builder.Services.AddSingleton<StatusValidator>();
 builder.Services.AddHostedService<IngestWorker>();
 
 builder.Build().Run();

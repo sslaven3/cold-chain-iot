@@ -23,6 +23,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<TruckRepository>();
         services.AddSingleton<ReadingRepository>();
         services.AddSingleton<DeviceEventRepository>();
+        services.AddSingleton<ConnectivitySessionRepository>();
         services.AddScoped<ShipmentRepository>();
         services.AddSingleton<ExcursionRepository>();
         return services;

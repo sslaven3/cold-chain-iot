@@ -47,3 +47,7 @@ public sealed class TelemetryValidator(ILogger<TelemetryValidator> logger)
 /// <summary>wvicba/v1/trucks/{truck_id}/events against contracts/event.schema.json.</summary>
 public sealed class DeviceEventValidator(ILogger<DeviceEventValidator> logger)
     : ContractValidator(logger, "event.schema.json");
+
+/// <summary>wvicba/v1/trucks/{truck_id}/status against contracts/status.schema.json.</summary>
+public sealed class StatusValidator(ILogger<StatusValidator> logger)
+    : ContractValidator(logger, "status.schema.json");

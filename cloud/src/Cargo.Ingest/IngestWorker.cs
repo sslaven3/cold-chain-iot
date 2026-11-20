@@ -16,7 +16,8 @@ using Npgsql.Replication;
 namespace Cargo.Ingest;
 
 /// <summary>
-/// Subscribes to every truck topic and writes readings and device events to TimescaleDB.
+/// Subscribes to every truck topic and writes readings, device events, and connectivity
+/// sessions to TimescaleDB.
 ///
 /// TODO (Nov 4 demo, Leo), per architecture doc section 2 "Ingest correctness notes":
 ///   1. Connect with MQTTnet: MQTT v5, CleanStart = false, SessionExpiryInterval set,
@@ -28,7 +29,7 @@ namespace Cargo.Ingest;
 ///   5. INSERT ... SELECT FROM unnest(@arrays) ON CONFLICT DO NOTHING; rows affected vs.
 ///      batch size gives the duplicate count for ingest_stats.
 ///   6. After commit: NOTIFY readings_ingested with truck id and event_time range.
-///   7. status topic -> connectivity_sessions. (events topic -> device_events is done.)
+///   7. Done: events topic -> device_events, status topic -> connectivity_sessions.
 /// </summary>
 public sealed class IngestWorker(
     ILogger<IngestWorker> logger,
@@ -36,8 +37,10 @@ public sealed class IngestWorker(
     IOptions<IngestOptions> ingest,
     ReadingRepository readingRepository,
     DeviceEventRepository deviceEventRepository,
+    ConnectivitySessionRepository connectivitySessionRepository,
     TelemetryValidator telemetryValidator,
-    DeviceEventValidator deviceEventValidator) : BackgroundService
+    DeviceEventValidator deviceEventValidator,
+    StatusValidator statusValidator) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -154,17 +157,25 @@ public sealed class IngestWorker(
         {
             return Store<TelemetryMessage>(message, telemetryValidator,
                 (reading, ct) => readingRepository.InsertAsync(reading, ct),
-                reading => (reading.TruckId, reading.Seq, "telemetry"));
+                reading => (reading.TruckId, "telemetry", $", seq {reading.Seq}"));
         }
 
         if (topic.EndsWith("/events", StringComparison.Ordinal))
         {
             return Store<DeviceEventMessage>(message, deviceEventValidator,
                 (deviceEvent, ct) => deviceEventRepository.InsertAsync(deviceEvent, ct),
-                deviceEvent => (deviceEvent.TruckId, deviceEvent.Seq, $"{deviceEvent.Type} event"));
+                deviceEvent => (deviceEvent.TruckId, $"{deviceEvent.Type} event", $", seq {deviceEvent.Seq}"));
         }
 
-        // Acknowledge and ignore other topics for now (status -> connectivity_sessions is TODO 7)
+        if (topic.EndsWith("/status", StringComparison.Ordinal))
+        {
+            DateTimeOffset receivedAt = DateTimeOffset.UtcNow;
+            return Store<StatusMessage>(message, statusValidator,
+                (status, ct) => connectivitySessionRepository.ApplyStatusAsync(status, receivedAt, ct),
+                status => (status.TruckId, $"{status.State} status", ""));
+        }
+
+        // Acknowledge and ignore any other topic (e.g. cmd)
         logger.LogDebug("[Topic Routing] Ignoring unsupported MQTT topic: {Topic}", topic);
         return message.AcknowledgeAsync(CancellationToken.None);
     }
@@ -177,7 +188,7 @@ public sealed class IngestWorker(
         MqttApplicationMessageReceivedEventArgs message,
         ContractValidator validator,
         Func<T, CancellationToken, Task<int>> insert,
-        Func<T, (string TruckId, long Seq, string Kind)> describe) where T : class
+        Func<T, (string TruckId, string Kind, string Detail)> describe) where T : class
     {
         string topic = message.ApplicationMessage.Topic;
         byte[] data = message.ApplicationMessage.Payload.ToArray();
@@ -214,22 +225,22 @@ public sealed class IngestWorker(
             return;
         }
 
-        (string truckId, long seq, string kind) = describe(messageData);
+        (string truckId, string kind, string detail) = describe(messageData);
         try
         {
             int rowsAffected = await insert(messageData, CancellationToken.None);
 
             // demo.sh parses "Persisted telemetry for <truck>, seq <n>. Rows affected: <n>".
             logger.LogInformation(
-                "Persisted {Kind} for {TruckId}, seq {Seq}. Rows affected: {Rows}",
-                kind, truckId, seq, rowsAffected);
+                "Persisted {Kind} for {TruckId}{Detail}. Rows affected: {Rows}",
+                kind, truckId, detail, rowsAffected);
 
             await message.AcknowledgeAsync(CancellationToken.None);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "[Fork] Failed to persist or acknowledge {Kind} for {TruckId}, seq {Seq}",
-                kind, truckId, seq);
+            logger.LogError(ex, "[Fork] Failed to persist or acknowledge {Kind} for {TruckId}{Detail}",
+                kind, truckId, detail);
 
             // No additional acknowledgement here.
         }
