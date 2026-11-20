@@ -24,6 +24,9 @@ from typing import Any
 
 import paho.mqtt.client as mqtt
 
+from .config import SimConfig
+from .uplink import login
+
 TOPIC = "wvicba/v1/trucks/+/#"
 _CONTRACTS = Path(__file__).resolve().parents[3] / "contracts"
 
@@ -121,10 +124,11 @@ def _load_validators() -> dict[str, Any]:
 
 
 def subscribe(watcher: Watcher, host: str, port: int, user: str, password: str,
-              client_id: str = "truck-watch") -> mqtt.Client:
+              client_id: str = "truck-watch", tls_dir: str = "") -> mqtt.Client:
+    """tls_dir set: log in with <tls_dir>/<user>.crt over TLS instead of the password."""
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=client_id,
                          protocol=mqtt.MQTTv5)
-    client.username_pw_set(user, password)
+    login(client, SimConfig(mqtt_tls_dir=tls_dir), user, password)
     client.on_message = watcher.on_message
     client.on_connect = lambda c, *_: c.subscribe(TOPIC, qos=1)
     client.connect(host, port, keepalive=30)
@@ -138,6 +142,8 @@ def main() -> None:
     p.add_argument("--port", type=int, default=int(os.environ.get("MQTT_PORT", "1883")))
     p.add_argument("--user", default=os.environ.get("MQTT_INGEST_USER", "cargo-ingest"))
     p.add_argument("--password", default=os.environ.get("MQTT_INGEST_PASSWORD", ""))
+    p.add_argument("--tls-dir", default=os.environ.get("MQTT_WATCH_TLS_DIR", ""),
+                   help="log in with <dir>/<user>.crt/.key over TLS (port 8883), not a password")
     p.add_argument("--seconds", type=float, default=0, help="stop after N seconds (0 = never)")
     p.add_argument("--every", type=float, default=10, help="report interval in seconds")
     p.add_argument("--validate", action="store_true", help="check payloads against contracts/")
@@ -146,7 +152,8 @@ def main() -> None:
     args = p.parse_args()
 
     watcher = Watcher(validate=args.validate, from_first_seen=args.from_first_seen)
-    client = subscribe(watcher, args.host, args.port, args.user, args.password)
+    client = subscribe(watcher, args.host, args.port, args.user, args.password,
+                       tls_dir=args.tls_dir)
     start = time.monotonic()
     try:
         while not args.seconds or time.monotonic() - start < args.seconds:

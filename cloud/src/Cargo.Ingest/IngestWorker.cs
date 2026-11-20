@@ -46,20 +46,33 @@ public sealed class IngestWorker(
 
         MqttClientFactory mqttFactory = new MqttClientFactory();
         using IMqttClient mqttClient = mqttFactory.CreateMqttClient();
-        MqttClientOptions mqttClientOptions = new MqttClientOptionsBuilder()
+        MqttClientOptionsBuilder mqttClientOptionsBuilder = new MqttClientOptionsBuilder()
             .WithProtocolVersion(MqttProtocolVersion.V500)
             .WithTcpServer(mqtt.Value.Host, mqtt.Value.Port)
             .WithClientId(mqtt.Value.ClientId)
-            .WithCredentials(mqtt.Value.Username, mqtt.Value.Password)
             .WithCleanStart(false)
-            .WithSessionExpiryInterval(mqtt.Value.SessionExpirySeconds)
-            .Build();
+            .WithSessionExpiryInterval(mqtt.Value.SessionExpirySeconds);
+        bool useCertificate = !string.IsNullOrEmpty(mqtt.Value.CertFile);
+        if (useCertificate)
+        {
+            // Username only: Mosquitto takes it from the certificate's CN anyway, and Event
+            // Grid requires it to match the client's authentication name.
+            mqttClientOptionsBuilder
+                .WithCredentials(mqtt.Value.Username)
+                .WithTlsOptions(MqttTls.ClientCertificateOptions(mqtt.Value));
+        }
+        else
+        {
+            mqttClientOptionsBuilder.WithCredentials(mqtt.Value.Username, mqtt.Value.Password);
+        }
+        MqttClientOptions mqttClientOptions = mqttClientOptionsBuilder.Build();
 
         mqttClient.ApplicationMessageReceivedAsync += ProcessMessage;
 
-        logger.LogInformation("MQTT username: {Username}, password configured: {HasPassword}",
+        logger.LogInformation("MQTT username: {Username}, login: {Login}",
                 mqtt.Value.Username,
-                !string.IsNullOrEmpty(mqtt.Value.Password));
+                useCertificate ? $"client certificate {mqtt.Value.CertFile}"
+                    : string.IsNullOrEmpty(mqtt.Value.Password) ? "no password" : "password");
 
         try
         {

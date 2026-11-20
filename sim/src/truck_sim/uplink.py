@@ -27,6 +27,7 @@ from __future__ import annotations
 import json
 import logging
 import queue
+import ssl
 import threading
 import time
 from datetime import datetime
@@ -256,7 +257,7 @@ def connect(cfg: SimConfig, uplink: Uplink) -> mqtt.Client:
     tid = uplink.truck_id
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=tid,
                          protocol=mqtt.MQTTv5)
-    client.username_pw_set(tid, cfg.mqtt_truck_password)
+    login(client, cfg, tid, cfg.mqtt_truck_password)
     # Last Will: the broker publishes this if the truck vanishes without a clean disconnect.
     client.will_set(SimConfig.topic(tid, "status"), uplink._status("offline"),
                     qos=1, retain=True)
@@ -269,6 +270,22 @@ def connect(cfg: SimConfig, uplink: Uplink) -> mqtt.Client:
     client.connect_async(cfg.mqtt_host, cfg.mqtt_port, keepalive=cfg.mqtt_keepalive_s)
     client.loop_start()
     return client
+
+
+def login(client: mqtt.Client, cfg: SimConfig, identity: str, password: str) -> None:
+    """Certificate login when cfg.mqtt_tls_dir is set, else username/password.
+
+    With a certificate the username is still the identity: Mosquitto ignores it
+    (use_identity_as_username takes the CN) and Event Grid requires it to match the
+    client authentication name.
+    """
+    if not cfg.mqtt_tls_dir:
+        client.username_pw_set(identity, password)
+        return
+    ca, cert, key = cfg.tls_files(identity)
+    client.username_pw_set(identity)
+    client.tls_set(ca_certs=ca, certfile=cert, keyfile=key, cert_reqs=ssl.CERT_REQUIRED,
+                   tls_version=ssl.PROTOCOL_TLS_CLIENT)
 
 
 def modem_off(client: mqtt.Client) -> None:

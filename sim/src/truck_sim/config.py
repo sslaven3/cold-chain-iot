@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 
 
 def _env(name: str, default: str) -> str:
@@ -14,6 +15,11 @@ def _env(name: str, default: str) -> str:
 class SimConfig:
     mqtt_host: str = field(default_factory=lambda: _env("MQTT_HOST", "localhost"))
     mqtt_port: int = field(default_factory=lambda: int(_env("MQTT_PORT", "1883")))
+    # Set: TLS on mqtt_port with a client certificate per truck, read from
+    # <dir>/ca.crt and <dir>/<truck id>.crt/.key (scripts/make-mqtt-certs.sh). The broker
+    # takes the username from the certificate, so no password is sent.
+    # Empty: the old username/password login with mqtt_truck_password (fallback).
+    mqtt_tls_dir: str = field(default_factory=lambda: _env("MQTT_TLS_DIR", ""))
     mqtt_truck_password: str = field(default_factory=lambda: _env("MQTT_TRUCK_PASSWORD", ""))
     # The broker fires the Last Will ~1.5x keepalive after a truck goes silent
     mqtt_keepalive_s: int = field(default_factory=lambda: int(_env("MQTT_KEEPALIVE_S", "30")))
@@ -39,6 +45,11 @@ class SimConfig:
     @staticmethod
     def truck_id(n: int) -> str:
         return f"TRK-{n:02d}"
+
+    def tls_files(self, identity: str) -> tuple[str, str, str]:
+        """(ca, cert, key) paths for one MQTT identity in mqtt_tls_dir."""
+        d = Path(self.mqtt_tls_dir)
+        return str(d / "ca.crt"), str(d / f"{identity}.crt"), str(d / f"{identity}.key")
 
     @staticmethod
     def topic(truck_id: str, kind: str) -> str:

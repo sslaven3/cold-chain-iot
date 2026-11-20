@@ -11,7 +11,7 @@ We'll add an Azure "cloud edition" of the stack next to the IONOS VPS: Azure Con
 - **The VPS stays the primary stack.** Architecture doc §2 chose one server so detection-delay measurements share one clock, so the Mode A/B measurements (G4) still run there.
 - **The Azure version is for the report and demos.** It shows managed services (PaaS) with no schema changes.
 - **No Azure for Students credit.** Sean's account is a free account with $200 of credit until about Dec 13, then pay-as-you-go. We keep costs down by taking resources down when idle and deleting them at the end.
-- **Nothing is built yet.** The next steps are the certificate changes and scripts to create, start, stop, and delete the resources.
+- **Certificates are done; the Azure resources aren't built yet.** The simulator, ingest, and the VPS's Mosquitto log in with X.509 client certificates (`scripts/make-mqtt-certs.sh`). The next step is the scripts to create, start, stop, and delete the resources.
 
 ## Architecture
 
@@ -79,7 +79,7 @@ Event Grid limits that matter to us:
 
 Four changes, and the schema needs none: our only TimescaleDB feature is `create_hypertable` (V001), which the Azure build supports.
 
-1. **Certificates instead of passwords, on both brokers.** A project CA signs one client certificate per identity, with CN set to the identity (`TRK-01`, `cargo-ingest`, and so on). The simulator (`sim/src/truck_sim/uplink.py`, which calls `username_pw_set` at line 236 today) switches to `tls_set` with its client certificate and sends its ID as the username. Ingest (`Cargo.Ingest`) loads its certificate through MQTTnet's TLS options. On the VPS, Mosquitto gets `require_certificate true` and `use_identity_as_username true`, so `infra/mosquitto/acl` doesn't change and one code path works with both brokers. This replaces the TLS work already planned for the Nov 25 hardening and takes about 2–4 days. The CA's private key stays out of the repo.
+1. **Certificates instead of passwords, on both brokers (done for the VPS stack).** `scripts/make-mqtt-certs.sh` makes a project CA and one client certificate per identity, with CN set to the identity (`TRK-01`, `cargo-ingest`, and so on). When `MQTT_TLS_DIR` is set, the simulator (`login()` in `sim/src/truck_sim/uplink.py`) calls `tls_set` with its truck's certificate and sends its ID as the username; `truck-watch --tls-dir` does the same. Ingest loads its certificate through MQTTnet's TLS options when `Mqtt__CertFile` is set (`Cargo.Ingest/MqttTls.cs`). With `Mqtt__CaFile` empty it trusts the system store, which is what Event Grid's public server certificate needs. On the VPS, Mosquitto's TLS listener 8883 has `require_certificate true` and `use_identity_as_username true`, so `infra/mosquitto/acl` doesn't change and one code path works with both brokers. For Azure, upload `infra/mosquitto/certs/ca/ca.crt` as the namespace CA and register each client with its CN as the authentication name. The CA's private key stays out of the repo.
 2. **Ingest session expiry.** `Options.cs` sets `SessionExpirySeconds` to 86,400 (24 hours). Make it a setting per environment and use 28,800 (8 hours) on Azure, which is the most Event Grid grants.
 3. **Two ingest replicas.** Set Cargo.Ingest's Container App to a minimum and maximum of 2 replicas. Both connect as `cargo-ingest` and share `$share/ingest/wvicba/v1/trucks/+/#`, which the spike confirmed.
 4. **Broker access rules in Event Grid.** Client groups `trucks` and `readers` (selected by a `role` attribute), topic spaces `truck-own` (`wvicba/v1/trucks/${client.authenticationName}/#`) and `all-trucks` (`wvicba/v1/trucks/+/#`), and Publisher/Subscriber bindings. This is the same setup as the spike's `provision.sh`, so the `up` script reuses it.
@@ -123,7 +123,7 @@ The Event Grid steps come from `scripts/eventgrid-spike/provision.sh`. A new Git
 - [ ] How do the simulator and ingest get their certificates in Azure (Container Apps secrets or Key Vault references)?
 - [x] ~~Does Event Grid keep a retained Last Will and deliver retained messages to wildcard subscribers?~~ Yes (spike T1 and T2).
 - [x] ~~Can two ingest replicas share one identity?~~ Yes (spike T5).
-- [ ] Switch the simulator, ingest, and Mosquitto to certificates (replaces the Nov 25 TLS item).
+- [x] ~~Switch the simulator, ingest, and Mosquitto to certificates (replaces the Nov 25 TLS item).~~ Done; see change 1.
 - [ ] Write the `up`, `start`, `stop`, and `teardown` scripts and the GHCR build workflow.
 
 ## Sources
