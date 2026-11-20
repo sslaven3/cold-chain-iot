@@ -119,3 +119,23 @@ def test_load_reads_samples_and_run_start(tmp_path) -> None:
     (s,) = t.samples
     assert s.cargo_temp_c == (20.0, None) and s.sim_time == T0
     assert t.outages == [(EVAL_TRUCK, T0 + timedelta(minutes=10), T0 + timedelta(minutes=25))]
+
+
+def test_demo_defaults_are_the_matrix_case_that_tests_replay() -> None:
+    """coldchain-eval demo (scripts/demo.sh) runs B, 60 min outage, excursion +5 min in."""
+    import sys
+    from unittest import mock
+
+    from coldchain_eval import cli
+    from coldchain_eval.modes import matrix
+    from coldchain_eval.runner import shipment_id_for
+
+    with mock.patch.object(sys, "argv", ["coldchain-eval", "demo"]), \
+         mock.patch("coldchain_eval.runner.run_batch") as run_batch:
+        cli.main()
+    (specs, speed), kwargs = run_batch.call_args
+    assert specs == [RunSpec(Mode.B, 60, 5, 12, 560)]
+    assert specs[0] in matrix()
+    assert speed == 60 and kwargs == {"quiet": True}
+    p = plan_run("20261125t2300", 1, specs[0], DAY)
+    assert shipment_id_for(p.name) == "EVAL-20261125T2300_01_B_O60_FP5"
