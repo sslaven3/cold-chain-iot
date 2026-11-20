@@ -74,20 +74,52 @@ public sealed class IngestWorker(
                 useCertificate ? $"client certificate {mqtt.Value.CertFile}"
                     : string.IsNullOrEmpty(mqtt.Value.Password) ? "no password" : "password");
 
+        var mqttSubscribeOptions = mqttFactory.CreateSubscribeOptionsBuilder()
+            .WithTopicFilter(f => f.WithTopic(mqtt.Value.SharedSubscription)
+            .WithQualityOfServiceLevel(MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce))
+            .Build();
+
+        mqttClient.DisconnectedAsync += args =>
+        {
+            if (args.ClientWasConnected && !stoppingToken.IsCancellationRequested)
+            {
+                logger.LogWarning("MQTT connection lost ({Reason}); reconnecting", args.Reason);
+            }
+            return Task.CompletedTask;
+        };
+
         try
         {
-            await EstablishConnection(mqttClient, mqttClientOptions, stoppingToken);
-
-            var mqttSubscribeOptions = mqttFactory.CreateSubscribeOptionsBuilder()
-                .WithTopicFilter(f => f.WithTopic(mqtt.Value.SharedSubscription)
-                .WithQualityOfServiceLevel(MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce))
-                .Build();
-
-            await mqttClient.SubscribeAsync(mqttSubscribeOptions, stoppingToken);
-
-            logger.LogDebug("MQTT client subscribed to topic.");
-
-            await Task.Delay(Timeout.Infinite, stoppingToken);
+            // Supervisor loop: (re)connect whenever the client is down, then subscribe again.
+            // The broker can come back without our subscription even when it reports
+            // session present (Mosquitto 2.0 doesn't restore $share subscriptions from its
+            // persistence file), so subscribing after every connect is required, not optional.
+            TimeSpan retryDelay = MinRetryDelay;
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                if (!mqttClient.IsConnected)
+                {
+                    try
+                    {
+                        await ConnectAndSubscribe(mqttClient, mqttClientOptions, mqttSubscribeOptions, stoppingToken);
+                        retryDelay = MinRetryDelay;
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+                    {
+                        logger.LogWarning("MQTT connect to {Host}:{Port} failed: {Error}. Retrying in {Delay} s",
+                            mqtt.Value.Host, mqtt.Value.Port, ex.Message, retryDelay.TotalSeconds);
+                        if (mqttClient.IsConnected)
+                        {
+                            // Connected but not subscribed: drop the link so the next pass retries both.
+                            await mqttClient.DisconnectAsync();
+                        }
+                        await Task.Delay(retryDelay, stoppingToken);
+                        retryDelay = TimeSpan.FromSeconds(Math.Min(retryDelay.TotalSeconds * 2, MaxRetryDelay.TotalSeconds));
+                        continue;
+                    }
+                }
+                await Task.Delay(ConnectionCheckInterval, stoppingToken);
+            }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -97,14 +129,18 @@ public sealed class IngestWorker(
         {
             mqttClient.ApplicationMessageReceivedAsync -= ProcessMessage;
 
-            // TODO: Graceful MQTT disconnect
+            if (mqttClient.IsConnected)
+            {
+                // A normal disconnect keeps the persistent session (SessionExpiryInterval), so
+                // the broker queues readings for us until we're back.
+                await mqttClient.DisconnectAsync();
+            }
         }
-
-        //How do I keep it running until the app terminates?
-
-        //await DisconnectAsync();
-        //Dispose();
     }
+
+    private static readonly TimeSpan ConnectionCheckInterval = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan MinRetryDelay = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(30);
 
     private async Task ProcessMessage(MqttApplicationMessageReceivedEventArgs message)
     {
@@ -186,19 +222,22 @@ public sealed class IngestWorker(
 
     }
 
-    private async Task EstablishConnection(IMqttClient mqttClient, MqttClientOptions mqttClientOptions, CancellationToken cancellationToken)
+    private async Task ConnectAndSubscribe(IMqttClient mqttClient, MqttClientOptions mqttClientOptions,
+        MqttClientSubscribeOptions subscribeOptions, CancellationToken cancellationToken)
     {
-        var response = await mqttClient.ConnectAsync(mqttClientOptions, cancellationToken);
+        MqttClientConnectResult response = await mqttClient.ConnectAsync(mqttClientOptions, cancellationToken);
+        logger.LogInformation("MQTT connected: {Result}, session present: {SessionPresent}",
+            response.ResultCode, response.IsSessionPresent);
 
-        Console.WriteLine($"Connection result: {response.ResultCode}");
-        Console.WriteLine($"Client connected: {mqttClient.IsConnected}");
-
-        //Console.WriteLine("The MQTT client is connected.");
-        //Console.WriteLine(response.ToString());
-    }
-
-    private async Task DisconnectAsync()
-    {
-        //Will figure this out later
+        MqttClientSubscribeResult subscribed = await mqttClient.SubscribeAsync(subscribeOptions, cancellationToken);
+        foreach (MqttClientSubscribeResultItem item in subscribed.Items)
+        {
+            if ((int)item.ResultCode > (int)MqttClientSubscribeResultCode.GrantedQoS2)
+            {
+                throw new InvalidOperationException(
+                    $"subscribe to {item.TopicFilter.Topic} refused: {item.ResultCode}");
+            }
+            logger.LogInformation("MQTT subscribed to {Topic}: {Result}", item.TopicFilter.Topic, item.ResultCode);
+        }
     }
 }

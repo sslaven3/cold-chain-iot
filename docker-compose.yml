@@ -105,6 +105,11 @@ services:
       Mqtt__CaFile: /run/mqtt-certs/ca.crt
       Mqtt__CertFile: /run/mqtt-certs/${MQTT_INGEST_USER}.crt
       Mqtt__KeyFile: /run/mqtt-certs/${MQTT_INGEST_USER}.key
+      # A plain subscription, not the code's $share default: Mosquitto 2.0 doesn't
+      # restore $share subscriptions after a broker restart, so readings published
+      # then were dropped instead of queued (lost 2026-11-20). One ingest replica
+      # here; the 2-replica Azure setup keeps $share (Event Grid has no such gap).
+      Mqtt__SharedSubscription: wvicba/v1/trucks/+/#
     volumes:
       - ./infra/mosquitto/certs/ingest:/run/mqtt-certs:ro,Z
     depends_on:
