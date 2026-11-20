@@ -17,6 +17,7 @@ import paho.mqtt.client as mqtt
 import pytest
 
 from truck_sim.config import SimConfig
+from truck_sim.control import FleetControl
 from truck_sim.runner import run
 from truck_sim.watch import Watcher, subscribe
 
@@ -75,6 +76,48 @@ def test_fleet_connects_by_certificate(tmp_path) -> None:
     streams = {tid: s for (tid, _), s in watcher.streams.items() if tid in trucks}
     assert set(streams) == trucks
     assert all(s.messages >= 5 and s.gaps_since_first_seen == 0 for s in streams.values())
+
+
+@needs_setup
+def test_outage_over_tls_fires_the_will_and_replays_without_loss(tmp_path) -> None:
+    # Same checks as the password outage test, but the reconnect is a fresh TLS handshake.
+    watcher = Watcher(from_first_seen=True)
+    sub = subscribe(watcher, HOST, PORT, INGEST_USER, INGEST_PW, client_id="e2e-cert-modem")
+    cfg = replace(SimConfig(), mqtt_host=HOST, mqtt_port=TLS_PORT, mqtt_tls_dir=str(CERTS),
+                  mqtt_truck_password="", num_trucks=3, sim_speed=50,
+                  buffer_dir=str(tmp_path / "buf"), log_dir=str(tmp_path / "logs"))
+    control = FleetControl()
+    stop = threading.Event()
+    sim = threading.Thread(target=run, args=(cfg, stop, "e2e-cert-modem", control), daemon=True)
+    sim.start()
+
+    def messages(tid: str) -> int:
+        return sum(s.messages for (t, _), s in watcher.streams.items() if t == tid)
+
+    try:
+        trucks = {cfg.truck_id(n) for n in range(1, 4)}
+        assert _wait_for(lambda: all(watcher.status.get(t) == "online" for t in trucks), 10)
+        time.sleep(1)
+        control.request_modem("TRK-02", False)
+        assert _wait_for(lambda: watcher.status.get("TRK-02") == "offline", 3)
+        time.sleep(0.5)
+        silent, other = messages("TRK-02"), messages("TRK-01")
+        time.sleep(2)
+        assert messages("TRK-02") == silent
+        assert messages("TRK-01") > other
+        control.request_modem("TRK-02", True)
+        assert _wait_for(lambda: watcher.status.get("TRK-02") == "online", 10)
+        time.sleep(2)
+    finally:
+        stop.set()
+        sim.join(timeout=10)
+    sub.disconnect()
+    sub.loop_stop()
+
+    stats = next(s for (tid, _), s in watcher.streams.items() if tid == "TRK-02")
+    assert stats.gaps_since_first_seen == 0
+    assert stats.duplicates == 0
+    assert stats.buffered >= 5
 
 
 @needs_setup
