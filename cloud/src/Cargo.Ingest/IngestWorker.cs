@@ -42,6 +42,9 @@ public sealed class IngestWorker(
     DeviceEventValidator deviceEventValidator,
     StatusValidator statusValidator) : BackgroundService
 {
+    private readonly MqttRecoverySignal recoverySignal = new();
+    private static readonly TimeSpan PersistenceRetryDelay = TimeSpan.FromSeconds(5);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         logger.LogInformation(
@@ -100,8 +103,32 @@ public sealed class IngestWorker(
             // session present (Mosquitto 2.0 doesn't restore $share subscriptions from its
             // persistence file), so subscribing after every connect is required, not optional.
             TimeSpan retryDelay = MinRetryDelay;
+
             while (!stoppingToken.IsCancellationRequested)
             {
+                if (mqttClient.IsConnected &&
+                    recoverySignal.TryConsume())
+                {
+                    logger.LogWarning(
+                        "Persistence failure requested MQTT reconnection.");
+
+                    try
+                    {
+                        await mqttClient.DisconnectAsync();
+                    }
+                    catch (Exception ex)
+                        when (!stoppingToken.IsCancellationRequested)
+                    {
+                        logger.LogWarning(
+                            ex,
+                            "MQTT disconnect failed; retrying connection recovery.");
+
+                        recoverySignal.Request();
+                    }
+
+                    await Task.Delay(PersistenceRetryDelay, stoppingToken);
+                    continue;
+                }
                 if (!mqttClient.IsConnected)
                 {
                     try
@@ -252,10 +279,13 @@ public sealed class IngestWorker(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "[Fork] Failed to persist or acknowledge {Kind} for {TruckId}{Detail}",
+            logger.LogError(ex,
+                "[Fork] Failed to persist or acknowledge {Kind} for {TruckId}{Detail}",
                 kind, truckId, detail);
 
-            // No additional acknowledgement here.
+            // Leave this message unacknowledged. The supervisor will
+            // reconnect, allowing the broker to redeliver it.
+            recoverySignal.Request();
         }
     }
 
