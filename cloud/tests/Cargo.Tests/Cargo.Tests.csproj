@@ -27,6 +27,8 @@
     <None Include="..\..\..\db\migrations\*.sql" LinkBase="db\migrations" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\db\seed\*.sql" LinkBase="db\seed" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\contracts\telemetry.schema.json" Link="contracts\telemetry.schema.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\contracts\event.schema.json" Link="contracts\event.schema.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\contracts\status.schema.json" Link="contracts\status.schema.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -11,11 +11,12 @@ public sealed class ReadingEndpointTests
     [InlineData(1001)]
     public async Task GetReadings_InvalidLimit_ReturnsBadRequest(int limit)
     {
+        var ct = TestContext.Current.CancellationToken;
+
         using var factory = new CargoApiFactory(CargoApiFactory.NoDatabase);
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync(
-            $"/api/readings/?limit={limit}");
+        var response = await client.GetAsync($"/api/readings/?limit={limit}", ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -23,11 +24,12 @@ public sealed class ReadingEndpointTests
     [Fact]
     public async Task GetReadings_ReversedTimeRange_ReturnsBadRequest()
     {
+        var ct = TestContext.Current.CancellationToken;
+
         using var factory = new CargoApiFactory(CargoApiFactory.NoDatabase);
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync(
-            "/api/readings/?from=2026-11-04T14:00:00Z&to=2026-11-04T12:00:00Z");
+        var response = await client.GetAsync("/api/readings/?from=2026-11-04T14:00:00Z&to=2026-11-04T12:00:00Z", ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -35,11 +37,12 @@ public sealed class ReadingEndpointTests
     [Fact]
     public async Task GetReadings_InvalidTimestamp_ReturnsBadRequest()
     {
+        var ct = TestContext.Current.CancellationToken;
+
         using var factory = new CargoApiFactory(CargoApiFactory.NoDatabase);
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync(
-            "/api/readings/?from=not-a-date");
+        var response = await client.GetAsync("/api/readings/?from=not-a-date", ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -51,10 +54,12 @@ public sealed class ReadingEndpointTests
     public async Task InvalidReadingOptions_ReturnBadRequest(
     string url)
     {
+        var ct = TestContext.Current.CancellationToken;
+
         using var factory = new CargoApiFactory(CargoApiFactory.NoDatabase);
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync(url);
+        var response = await client.GetAsync(url, ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }

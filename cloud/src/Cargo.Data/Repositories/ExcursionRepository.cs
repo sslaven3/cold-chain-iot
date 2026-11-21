@@ -1,4 +1,3 @@
-using Cargo.Data.Models;
 using Dapper;
 using global::Cargo.Data.Models;
 using Npgsql;

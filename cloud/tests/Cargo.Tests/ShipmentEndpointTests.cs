@@ -11,15 +11,17 @@ public sealed class ShipmentEndpointTests(SeededDatabase db)
     [Fact]
     public async Task GetShipments_ReturnsOk()
     {
+        var ct = TestContext.Current.CancellationToken;
+
         using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/api/shipments/");
+        var response = await client.GetAsync("/api/shipments/", ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         using var json = JsonDocument.Parse(
-            await response.Content.ReadAsStringAsync());
+            await response.Content.ReadAsStringAsync(ct));
 
         // SHIP-0003 is seeded with a freeze excursion; SHIP-0009 hasn't departed.
         var byId = json.RootElement.EnumerateArray()
@@ -32,11 +34,12 @@ public sealed class ShipmentEndpointTests(SeededDatabase db)
     [Fact]
     public async Task GetShipment_UnknownId_ReturnsNotFound()
     {
+        var ct = TestContext.Current.CancellationToken;
+
         using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync(
-            "/api/shipments/DOES-NOT-EXIST");
+        var response = await client.GetAsync("/api/shipments/DOES-NOT-EXIST", ct);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -44,15 +47,17 @@ public sealed class ShipmentEndpointTests(SeededDatabase db)
     [Fact]
     public async Task GetShipment_ExistingId_ReturnsCompleteDetail()
     {
+        var ct = TestContext.Current.CancellationToken;
+
         using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/api/shipments/SHIP-0003");
+        var response = await client.GetAsync("/api/shipments/SHIP-0003", ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         using var json = JsonDocument.Parse(
-            await response.Content.ReadAsStringAsync());
+            await response.Content.ReadAsStringAsync(ct));
 
         var shipment = json.RootElement;
 
@@ -89,16 +94,17 @@ public sealed class ShipmentEndpointTests(SeededDatabase db)
     [Fact]
     public async Task GetShipmentReadings_AllAscending_ReturnsCompleteHistory()
     {
+        var ct = TestContext.Current.CancellationToken;
+
         using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync(
-            "/api/readings?shipmentId=SHIP-0003&order=asc&all=true");
+        var response = await client.GetAsync("/api/readings?shipmentId=SHIP-0003&order=asc&all=true", ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         using var json = JsonDocument.Parse(
-            await response.Content.ReadAsStringAsync());
+            await response.Content.ReadAsStringAsync(ct));
 
         var readings = json.RootElement;
 

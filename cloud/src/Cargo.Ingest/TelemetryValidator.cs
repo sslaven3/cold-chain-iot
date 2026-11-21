@@ -3,15 +3,18 @@ using Json.Schema;
 
 namespace Cargo.Ingest;
 
-public sealed class TelemetryValidator
+/// <summary>Validates a payload against one of the JSON Schemas in contracts/.</summary>
+public abstract class ContractValidator
 {
-    private readonly ILogger<TelemetryValidator> logger;
+    private readonly ILogger logger;
     private readonly JsonSchema schema;
+    private readonly string schemaFile;
 
-    public TelemetryValidator(ILogger<TelemetryValidator> logger)
+    protected ContractValidator(ILogger logger, string schemaFile)
     {
         this.logger = logger;
-        string schemaPath = Path.Combine(AppContext.BaseDirectory, "contracts", "telemetry.schema.json");
+        this.schemaFile = schemaFile;
+        string schemaPath = Path.Combine(AppContext.BaseDirectory, "contracts", schemaFile);
         string schemaText = File.ReadAllText(schemaPath);
         this.schema = JsonSchema.FromText(schemaText);
     }
@@ -31,8 +34,20 @@ public sealed class TelemetryValidator
         }
         catch (JsonException ex)
         {
-            logger.LogWarning(ex, "Malformed telemetry JSON received.");
+            logger.LogWarning(ex, "Malformed JSON received for {Schema}.", schemaFile);
             return false;
         }
     }
 }
+
+/// <summary>wvicba/v1/trucks/{truck_id}/telemetry against contracts/telemetry.schema.json.</summary>
+public sealed class TelemetryValidator(ILogger<TelemetryValidator> logger)
+    : ContractValidator(logger, "telemetry.schema.json");
+
+/// <summary>wvicba/v1/trucks/{truck_id}/events against contracts/event.schema.json.</summary>
+public sealed class DeviceEventValidator(ILogger<DeviceEventValidator> logger)
+    : ContractValidator(logger, "event.schema.json");
+
+/// <summary>wvicba/v1/trucks/{truck_id}/status against contracts/status.schema.json.</summary>
+public sealed class StatusValidator(ILogger<StatusValidator> logger)
+    : ContractValidator(logger, "status.schema.json");
