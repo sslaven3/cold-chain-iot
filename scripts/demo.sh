@@ -88,7 +88,9 @@ pane_ingest() {
       { print; fflush() }'
 }
 
-# Readings stored since the demo started, per truck, every 5 s.
+# Readings stored since the demo started, per truck, every 5 s. The heat-soak run's
+# readings are dated 2025 (more than a day before the start), so the table leaves them
+# out, or every truck would look about two years late; the totals count them separately.
 pane_db() {
   local start=${DEMO_START:?}
   while true; do
@@ -100,11 +102,13 @@ SELECT truck_id AS truck,
        round(extract(epoch FROM max(received_at - event_time)))::int AS max_late_s
 FROM readings
 WHERE received_at >= :'start'
+  AND event_time >= :'start'::timestamptz - interval '1 day'
 GROUP BY truck_id
 ORDER BY truck_id;
 
-SELECT count(*) AS total_rows,
-       count(*) - count(DISTINCT (truck_id, boot_id, seq)) AS duplicate_rows
+SELECT count(*) FILTER (WHERE event_time >= :'start'::timestamptz - interval '1 day') AS total_rows,
+       count(*) - count(DISTINCT (truck_id, boot_id, seq)) AS duplicate_rows,
+       count(*) FILTER (WHERE event_time < :'start'::timestamptz - interval '1 day') AS heat_run_rows
 FROM readings
 WHERE received_at >= :'start';
 SQL
@@ -300,12 +304,14 @@ FROM readings ORDER BY received_at DESC LIMIT 5;"
   if [ "$COMPACT" = 1 ]; then
     say "Reconnected trucks replay their buffers, oldest first. In the database pane," \
         "'late' jumps for the replayed readings and the rows catch up with the other" \
-        "trucks. The dashboard shows Catching up, then Reporting."
+        "trucks."
   else
     say "Reconnected trucks replay their buffers, oldest first. Watch 'buffered'" \
         "rise in truck-watch and 'late' in the database pane, while gaps and dups" \
-        "stay at 0. The dashboard shows Catching up, then Reporting."
+        "stay at 0."
   fi
+  say "On the dashboard $TRUCK turns back to Reporting. (It shows Catching up only" \
+      "while saved readings are still arriving: a minute's backlog takes a second.)"
   countdown 30 "Replay"
   next "check the results"
 
@@ -342,18 +348,33 @@ FROM readings WHERE received_at >= :'start';"
         "1:10 its modem goes off, ~1:15 its cargo passes 29.4 °C (85 °F), 2:10 the" \
         "modem comes back, 2:40 the run ends. Watch the cargo stall below the limit" \
         "while it is offline, then the replay bring in the excursion." \
-        "(The database pane counts this run's rows as late: they are dated 2025.)"
+        "(This run is dated 2025: the database pane counts it as heat_run_rows.)"
     heat_run
     next "see how it was caught"
 
     step 9 "Caught after reconnect"
-    say "detection = retroactive: the processor found the excursion only in readings" \
-        "the truck saved while offline and replayed. began_at is when the cargo really" \
-        "crossed the limit, inside the outage, not when the data arrived."
+    # The API's excursion only (the whole shipment pushes this step's text off a
+    # compact narrator pane), then the explanation, so it stays on screen.
     if [ -n "$HEAT_ID" ]; then
-      api "/shipments/$HEAT_ID" 24
+      printf '%s$ curl https://%s/api/shipments/%s   (its excursion)%s\n' \
+        "$DIM" "$DOMAIN" "$HEAT_ID" "$OFF"
+      curl -sk --max-time 10 "https://$DOMAIN/api/shipments/$HEAT_ID" | python3 -c '
+import json, sys
+keys = ("excursionType", "detection", "startedAt", "detectedAt", "peakValue", "dataCompletenessPct")
+for e in json.load(sys.stdin)["excursions"]:
+    for k in keys:
+        print(f"  {k:20} {e.get(k)}")
+' 2>/dev/null || echo "(API call failed)"
+      echo
+    fi
+    say "detection = retroactive: the processor found the excursion only in readings" \
+        "the truck saved while offline and replayed. startedAt is when the cargo really" \
+        "crossed the limit, inside the outage; detectedAt is when the data arrived."
+    if [ -n "$HEAT_ID" ]; then
       say "On the dashboard: https://$DOMAIN/shipments/$HEAT_ID" \
-          "The chart shows the climb through the outage and the excursion marked on it."
+          "The chart shows the climb through the limit and the excursion marked on it." \
+          "It is still ongoing at arrival, and the run is dated 2025, so 'Found' reads" \
+          "hundreds of days after it started."
     fi
   fi
   next "end the demo"
