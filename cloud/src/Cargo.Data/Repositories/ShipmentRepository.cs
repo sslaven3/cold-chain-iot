@@ -1,3 +1,4 @@
+using Cargo.Data.Excursions;
 using Cargo.Data.Models;
 using Dapper;
 using Npgsql;
@@ -234,6 +235,53 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
             excursions,
             [],
             []);
+    }
+
+    /// <summary>
+    /// Stores the processor's verdict and flag types. verdict_updated_at moves
+    /// only when one of them changes. Seeded shipments keep their hand-written
+    /// verdicts. Returns true when the row changed.
+    /// </summary>
+    public async Task<bool> UpdateVerdictAsync(
+        string shipmentId,
+        string verdict,
+        string[] flagTypes,
+        CancellationToken ct)
+    {
+        if (SeededShipments.Contains(shipmentId))
+            return false;
+
+        const string sql = """
+            UPDATE shipments s
+            SET verdict = @Verdict,
+                flag_types = @FlagTypes,
+                verdict_updated_at = now()
+            WHERE s.shipment_id = @ShipmentId
+              AND (s.verdict <> @Verdict
+                   OR s.flag_types <> @FlagTypes::text[])
+              AND NOT EXISTS (
+                  SELECT 1 FROM readings r
+                  WHERE r.shipment_id = s.shipment_id
+                    AND r.boot_id LIKE 'seed%')
+              AND NOT EXISTS (
+                  SELECT 1 FROM excursions e
+                  WHERE e.shipment_id = s.shipment_id
+                    AND e.source = 'seed');
+            """;
+
+        await using var conn = await db.OpenConnectionAsync(ct);
+
+        int rows = await conn.ExecuteAsync(new CommandDefinition(
+            sql,
+            new
+            {
+                ShipmentId = shipmentId,
+                Verdict = verdict,
+                FlagTypes = flagTypes
+            },
+            cancellationToken: ct));
+
+        return rows > 0;
     }
 
 }
