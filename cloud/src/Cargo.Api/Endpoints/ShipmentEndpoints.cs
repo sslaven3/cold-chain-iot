@@ -8,7 +8,8 @@ namespace Cargo.Api.Endpoints;
 /// Shipment endpoints. See contracts/api-draft.md.
 ///   - GET /api/shipments returns ShipmentSummary[]: newest departure first, scheduled on top.
 ///   - GET /api/shipments/{id} returns ShipmentDetail, or 404.
-///   - POST /api/shipments creates a scheduled shipment (201, verdict Pending).
+///   - POST /api/shipments creates a scheduled shipment (201, verdict Pending). Optional
+///     departedAt and arrivedAt record a trip that already happened in one step.
 ///   - POST /api/shipments/{id}/depart and /arrive set departedAt and arrivedAt.
 ///     The body is optional: { "at": "...Z" } for scenarios on past dates, default now.
 ///   - POST /api/shipments/{id}/reviews records a reviewer's outcome on an arrived shipment
@@ -92,6 +93,9 @@ public static partial class ShipmentEndpoints
                     "carrierId", $"Unknown carrier '{body.CarrierId}'."),
                 ShipmentChange.UnknownTruck => FieldError(
                     "truckId", $"Unknown truck '{body.TruckId}'."),
+                ShipmentChange.TruckBusy => Conflict(
+                    $"Truck {body.TruckId} is carrying another shipment during that trip. " +
+                    "A truck can carry one shipment at a time."),
                 _ => throw new InvalidOperationException($"Unexpected result {result}."),
             };
         })
@@ -213,6 +217,20 @@ public static partial class ShipmentEndpoints
         Place(errors, "origin", s.Origin);
         Place(errors, "destination", s.Destination);
 
+        // A completed trip: both times name their zone, aren't in the future, and the
+        // arrival can't come first. An arrival needs a departure.
+        foreach (var (field, at) in new[] { ("departedAt", s.DepartedAt), ("arrivedAt", s.ArrivedAt) })
+        {
+            if (TimeMessage(at) is { } message)
+                errors[field] = [message];
+        }
+        if (s.ArrivedAt is not null && s.DepartedAt is null)
+            errors["arrivedAt"] = ["Needs departedAt too."];
+        else if (s.ArrivedAt is { } arrived && s.DepartedAt is { } departed
+                 && !errors.ContainsKey("departedAt") && !errors.ContainsKey("arrivedAt")
+                 && arrived.ToUniversalTime() < departed.ToUniversalTime())
+            errors["arrivedAt"] = ["Can't be before departedAt."];
+
         return errors;
     }
 
@@ -242,16 +260,19 @@ public static partial class ShipmentEndpoints
     /// A depart or arrive time must name its time zone ("Z" or an offset), and can't be
     /// more than a few minutes in the future.
     /// </summary>
-    private static IResult? TimeError(string field, DateTime? at)
+    private static IResult? TimeError(string field, DateTime? at) =>
+        TimeMessage(at) is { } message ? FieldError(field, message) : null;
+
+    private static string? TimeMessage(DateTime? at)
     {
         if (at is null)
             return null;
 
         if (at.Value.Kind == DateTimeKind.Unspecified)
-            return FieldError(field, "Include a time zone, for example 2026-11-30T14:00:00Z.");
+            return "Include a time zone, for example 2026-11-30T14:00:00Z.";
 
         if (at.Value.ToUniversalTime() > DateTime.UtcNow + FutureSkew)
-            return FieldError(field, "Can't be in the future.");
+            return "Can't be in the future.";
 
         return null;
     }

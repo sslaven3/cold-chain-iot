@@ -299,6 +299,85 @@ public sealed class ShipmentLifecycleEndpointTests(SeededDatabase db)
     }
 
     [Fact]
+    public async Task Create_CompletedPastTrip_WorksOnATruckWithLaterTrips()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var truck = await AddTruckAsync("TST-PAST", ct);
+        using var factory = new CargoApiFactory(db.ConnectionString);
+        using var client = factory.CreateWriterClient();
+
+        // The truck already has a later, finished trip (like TRK-07's SHIP-0005).
+        await CreateAsync(client, "API-PAST-LATER", truck, ct);
+        await client.PostAsJsonAsync("/api/shipments/API-PAST-LATER/depart", new { at = Departed.AddDays(90) }, ct);
+        await client.PostAsJsonAsync("/api/shipments/API-PAST-LATER/arrive", new { at = Arrived.AddDays(90) }, ct);
+
+        // What the eval harness did first: a past departure alone is open-ended, so it
+        // overlaps the later trip and is refused.
+        await CreateAsync(client, "API-PAST-OPEN", truck, ct);
+        var openEnded = await client.PostAsJsonAsync(
+            "/api/shipments/API-PAST-OPEN/depart", new { at = Departed }, ct);
+        Assert.Equal(HttpStatusCode.Conflict, openEnded.StatusCode);
+
+        // Recording the whole trip at once works.
+        var body = Body("API-PAST-DONE", truck);
+        body["departedAt"] = Departed;
+        body["arrivedAt"] = Arrived;
+        var response = await client.PostAsJsonAsync("/api/shipments", body, ct);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var json = await ReadJson(response, ct);
+        Assert.Equal("arrived", json.RootElement.GetProperty("status").GetString());
+        Assert.Equal(Departed, json.RootElement.GetProperty("departedAt").GetDateTime().ToUniversalTime());
+        Assert.Equal(Arrived, json.RootElement.GetProperty("arrivedAt").GetDateTime().ToUniversalTime());
+
+        // The processor is told about it, so the verdict doesn't wait for new readings.
+        await using var dataSource = NpgsqlDataSource.Create(db.ConnectionString);
+        var changed = await new ShipmentRepository(dataSource).ListLifecycleChangedIdsAsync(
+            DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddMinutes(1), ct);
+        Assert.Contains("API-PAST-DONE", changed);
+    }
+
+    [Fact]
+    public async Task Create_CompletedTripOverlappingAnother_Returns409()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var truck = await AddTruckAsync("TST-OVERLAP", ct);
+        using var factory = new CargoApiFactory(db.ConnectionString);
+        using var client = factory.CreateWriterClient();
+
+        var first = Body("API-OVL-1", truck);
+        first["departedAt"] = Departed;
+        first["arrivedAt"] = Arrived;
+        await client.PostAsJsonAsync("/api/shipments", first, ct);
+
+        var second = Body("API-OVL-2", truck);
+        second["departedAt"] = Departed.AddHours(1);
+        second["arrivedAt"] = Arrived.AddHours(1);
+        var response = await client.PostAsJsonAsync("/api/shipments", second, ct);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(null, "2024-03-01T16:00:00Z")]                   // arrival without departure
+    [InlineData("2024-03-01T16:00:00Z", "2024-03-01T12:00:00Z")] // arrival first
+    [InlineData("2024-03-01T12:00:00", null)]                    // no time zone
+    public async Task Create_BadTripTimes_Returns400(string? departedAt, string? arrivedAt)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new CargoApiFactory(CargoApiFactory.NoDatabase);
+        using var client = factory.CreateWriterClient();
+
+        var body = Body("API-BADTRIP", "TRK-01");
+        body["departedAt"] = departedAt;
+        body["arrivedAt"] = arrivedAt;
+        var response = await client.PostAsJsonAsync("/api/shipments", body, ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.True(await HasError(response, departedAt is null || arrivedAt is not null ? "arrivedAt" : "departedAt", ct));
+    }
+
+    [Fact]
     public async Task Post_WithoutKey_Returns401_AndGetsStayOpen()
     {
         var ct = TestContext.Current.CancellationToken;

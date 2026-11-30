@@ -1,7 +1,10 @@
 """Cargo.Api calls for evaluation runs (standard library only).
 
-Each run's EVAL- shipment is created through the shipment endpoints: POST /shipments,
-then /depart and /arrive with the run's simulated start and end (past dates, in 2025).
+Each run's EVAL- shipment is created with one POST /shipments that includes the run's
+simulated start and end (past dates, in 2025) as departedAt and arrivedAt. Departing in
+the past and arriving in a second call would leave the trip open-ended in between, and an
+open-ended past trip overlaps the eval truck's later shipments (V003's one-trip-per-truck
+constraint), so the API refuses the departure.
 The rest of the harness (picking free days, scoring, cleanup) still reads and writes the
 database directly, since the API has no endpoints for those.
 
@@ -63,7 +66,7 @@ class Api:
 
     def create_eval_shipment(self, shipment_id: str, truck_id: str,
                              start: datetime, end: datetime, description: str) -> None:
-        """A can shipment on the eval truck that departs at start and arrives at end."""
+        """A can shipment on the eval truck, recorded as departing at start and arriving at end."""
         self.request("POST", "/shipments", {
             "shipmentId": shipment_id,
             "batchId": shipment_id,
@@ -75,9 +78,9 @@ class Api:
             "truckId": truck_id,
             "origin": {"name": "Evaluation"},
             "destination": {"name": "Evaluation"},
+            "departedAt": _iso(start),
+            "arrivedAt": _iso(end),
         })
-        self.request("POST", f"/shipments/{shipment_id}/depart", {"at": _iso(start)})
-        self.request("POST", f"/shipments/{shipment_id}/arrive", {"at": _iso(end)})
 
 
 def _iso(t: datetime) -> str:
