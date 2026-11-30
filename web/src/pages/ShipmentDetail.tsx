@@ -5,7 +5,8 @@ import {
   type Alert, type CoverageGap, type Excursion, type ShipmentDetail as Detail, type Timeline,
 } from '../api/client'
 import AlertList from '../components/AlertList'
-import { FlagChips, VerdictBadge } from '../components/Badges'
+import ReviewCard from '../components/ReviewCard'
+import { FlagChips, ReviewBadge, VerdictBadge } from '../components/Badges'
 import TimelineChart from '../components/TimelineChart'
 import { between, deltaCToF, fmtDateTime, fmtTemp, statusLabel, tzLabel, shownFlags } from '../format'
 import { buildTimeline, noDataPeriods } from '../timeline'
@@ -74,7 +75,7 @@ export default function ShipmentDetail() {
         <div className="verdict-block">
           <VerdictBadge verdict={s.verdict} />
           <FlagChips flags={shownFlags(s.flagTypes, s.excursions.map((e) => e.excursionType))} />
-          {s.reviewOutcome && <span className="sub">Review: {s.reviewOutcome}</span>}
+          {s.reviewOutcome && <><span className="sub">Review:</span> <ReviewBadge outcome={s.reviewOutcome} /></>}
         </div>
       </header>
 
@@ -145,6 +146,8 @@ export default function ShipmentDetail() {
           </div>
         )}
       </div>
+
+      <ReviewCard shipment={s} onReviewed={() => setVersion((v) => v + 1)} />
 
       <ShipmentAlerts shipmentId={s.shipmentId} version={version} />
 

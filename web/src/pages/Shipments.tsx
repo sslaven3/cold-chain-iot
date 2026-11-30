@@ -1,12 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, type ShipmentSummary, type Verdict } from '../api/client'
-import { FlagChips, VerdictBadge } from '../components/Badges'
+import { FlagChips, ReviewBadge, VerdictBadge } from '../components/Badges'
 import { fmtDateTime, statusLabel } from '../format'
 
 const VERDICTS: Verdict[] = [
   'Flagged', 'Flagged + Incomplete', 'Incomplete / Unable to Verify', 'Not Flagged', 'Pending',
 ]
+
+type ReviewFilter = '' | 'needed' | 'reviewed'
+
+/** Arrived, flagged or unverifiable, and nobody has reviewed it yet. */
+const needsReview = (s: ShipmentSummary) =>
+  s.status === 'arrived' && !s.reviewOutcome && s.verdict !== 'Not Flagged' && s.verdict !== 'Pending'
 
 // In-transit shipments gain readings and excursions while the list is open.
 const REFRESH_MS = 30_000
@@ -19,6 +25,7 @@ export default function Shipments() {
   const [search, setSearch] = useState('')
   const [verdict, setVerdict] = useState<Verdict | ''>('')
   const [carrier, setCarrier] = useState('')
+  const [review, setReview] = useState<ReviewFilter>('')
 
   useEffect(() => {
     let cancelled = false
@@ -55,9 +62,10 @@ export default function Shipments() {
     return (shipments ?? []).filter((s) =>
       (!verdict || s.verdict === verdict) &&
       (!carrier || s.carrierId === carrier) &&
+      (!review || (review === 'needed' ? needsReview(s) : !!s.reviewOutcome)) &&
       (!needle || [s.shipmentId, s.batchId, s.beerName, s.brewer, s.truckId,
         s.origin.name, s.destination.name].some((f) => f.toLowerCase().includes(needle))))
-  }, [shipments, search, verdict, carrier])
+  }, [shipments, search, verdict, carrier, review])
 
   return (
     <section>
@@ -96,6 +104,13 @@ export default function Shipments() {
             <select value={carrier} onChange={(e) => setCarrier(e.target.value)} aria-label="Carrier">
               <option value="">All carriers</option>
               {carriers.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            </select>
+            <select value={review} onChange={(e) => setReview(e.target.value as ReviewFilter)} aria-label="Review">
+              <option value="">All reviews</option>
+              <option value="needed">
+                Needs review ({(shipments ?? []).filter(needsReview).length})
+              </option>
+              <option value="reviewed">Reviewed</option>
             </select>
           </div>
 
@@ -140,7 +155,11 @@ export default function Shipments() {
                     <td>{s.status === 'scheduled' ? <span className="muted">—</span> : s.excursionCount}</td>
                     <td><VerdictBadge verdict={s.verdict} /></td>
                     <td><FlagChips flags={s.flagTypes} /></td>
-                    <td>{s.reviewOutcome ?? <span className="muted">—</span>}</td>
+                    <td>
+                      {s.reviewOutcome ? <ReviewBadge outcome={s.reviewOutcome} />
+                        : needsReview(s) ? <span className="chip gap-open">needs review</span>
+                        : <span className="muted">—</span>}
+                    </td>
                   </tr>
                 ))}
                 {rows.length === 0 && (

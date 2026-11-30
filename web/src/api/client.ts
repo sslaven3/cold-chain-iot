@@ -4,7 +4,9 @@
 // `npm run dev:mock` (Vite mode "mock") answers from src/mocks/*.json instead of
 // Cargo.Api, so pages can be built before their endpoints exist.
 
-import type { Alert, NewShipment, Reading, ShipmentDetail, ShipmentSummary, Timeline, Truck } from './types'
+import type {
+  Alert, NewShipment, Reading, ReviewOutcome, ShipmentDetail, ShipmentSummary, Timeline, Truck,
+} from './types'
 
 export type * from './types'
 
@@ -129,6 +131,9 @@ export const api = {
   /** newest first; the API returns at most `limit` (default 100, max 500) */
   alerts: (p: { shipmentId?: string; unacknowledged?: boolean; limit?: number } = {}) =>
     get<Alert[]>(`/alerts${q(p)}`),
+  /** records a review of an arrived shipment; returns the updated shipment */
+  reviewShipment: (shipmentId: string, review: { outcome: ReviewOutcome; reviewer: string; notes?: string }) =>
+    post<ShipmentDetail>(`/shipments/${id(shipmentId)}/reviews`, review),
   /** marks an alert acknowledged by `by` and writes an audit entry */
   acknowledgeAlert: (alertId: number, by: string) =>
     post<Alert>(`/alerts/${alertId}/acknowledge`, { by }),
