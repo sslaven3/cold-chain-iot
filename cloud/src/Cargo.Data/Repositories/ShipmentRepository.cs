@@ -192,7 +192,14 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
         WHERE shipment_id = @ShipmentId
         ORDER BY started_at;
 
-        """ + CoverageGapRepository.ForShipmentSql;
+        """ + CoverageGapRepository.ForShipmentSql + """
+
+        SELECT id AS Id, outcome AS Outcome, reviewer AS Reviewer, notes AS Notes,
+               created_at AS CreatedAt
+        FROM reviews
+        WHERE shipment_id = @ShipmentId
+        ORDER BY created_at, id;
+        """;
 
         await using var conn = await db.OpenConnectionAsync(ct);
 
@@ -210,6 +217,7 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
         var profile = await results.ReadSingleAsync<ProductProfile>();
         var excursions = (await results.ReadAsync<Excursion>()).AsList();
         var gaps = (await results.ReadAsync<CoverageGap>()).AsList();
+        var reviews = (await results.ReadAsync<Review>()).AsList();
 
         var summary = MapSummary(row);
 
@@ -236,7 +244,7 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
             profile,
             excursions,
             gaps,
-            []);
+            reviews);
     }
 
     /// <summary>
@@ -459,6 +467,53 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
         if (state.ArrivedAt is not null)
             return ShipmentChange.AlreadyArrived;
         return ShipmentChange.ArrivalBeforeDeparture;
+    }
+
+    /// <summary>
+    /// Records a review of an arrived shipment: appends to reviews, sets
+    /// shipments.review_outcome to this (latest) outcome, and writes an audit_log entry,
+    /// all in one statement. Earlier reviews stay as history.
+    /// </summary>
+    public async Task<ReviewResult> AddReviewAsync(
+        string shipmentId,
+        string outcome,
+        string reviewer,
+        string? notes,
+        CancellationToken ct)
+    {
+        const string sql = """
+            WITH target AS (
+                SELECT shipment_id FROM shipments
+                WHERE shipment_id = @ShipmentId AND arrived_at IS NOT NULL
+            ),
+            review AS (
+                INSERT INTO reviews (shipment_id, outcome, reviewer, notes)
+                SELECT shipment_id, @Outcome, @Reviewer, @Notes FROM target
+                RETURNING shipment_id, outcome, reviewer, created_at
+            ),
+            updated AS (
+                UPDATE shipments s SET review_outcome = r.outcome
+                FROM review r WHERE s.shipment_id = r.shipment_id
+                RETURNING s.shipment_id
+            )
+            INSERT INTO audit_log (at, actor, entity, entity_id, action, details)
+            SELECT r.created_at, r.reviewer, 'review', r.shipment_id, 'recorded',
+                   jsonb_build_object('outcome', r.outcome)
+            FROM review r JOIN updated u USING (shipment_id);
+            """;
+
+        await using var conn = await db.OpenConnectionAsync(ct);
+
+        int rows = await conn.ExecuteAsync(new CommandDefinition(
+            sql,
+            new { ShipmentId = shipmentId, Outcome = outcome, Reviewer = reviewer, Notes = notes },
+            cancellationToken: ct));
+
+        if (rows > 0)
+            return ReviewResult.Done;
+
+        var state = await ReadTimesAsync(conn, shipmentId, ct);
+        return state is null ? ReviewResult.NotFound : ReviewResult.NotArrived;
     }
 
     /// <summary>

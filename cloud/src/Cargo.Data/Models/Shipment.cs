@@ -66,4 +66,4 @@ public sealed record ShipmentDetail(
     ProductProfile Profile,
     IReadOnlyList<Excursion> Excursions,
     IReadOnlyList<CoverageGap> CoverageGaps,
-    IReadOnlyList<object> Reviews);
+    IReadOnlyList<Review> Reviews);
