@@ -1,6 +1,6 @@
 # Azure Deployment Plan: Cold-Chain Monitor
 
-SENG650 Cold-Chain Shipment Monitor · Sean · Last updated 2026-11-15
+SENG650 Cold-Chain Shipment Monitor · Sean · Last updated 2026-11-30
 Shared copy for comments: [Azure Deployment Plan (Claude doc)](https://claude.ai/artifact/CUhMTa3yjMYzQrDLsXQQmA)
 
 ## Summary
@@ -11,7 +11,7 @@ We'll add an Azure "cloud edition" of the stack next to the IONOS VPS: Azure Con
 - **The VPS stays the primary stack.** Architecture doc §2 chose one server so detection-delay measurements share one clock, so the Mode A/B measurements (G4) still run there.
 - **The Azure version is for the report and demos.** It shows managed services (PaaS) with no schema changes.
 - **No Azure for Students credit.** Sean's account is a free account with $200 of credit until about Dec 13, then pay-as-you-go. We keep costs down by taking resources down when idle and deleting them at the end.
-- **Certificates are done; the Azure resources aren't built yet.** The simulator, ingest, and the VPS's Mosquitto log in with X.509 client certificates (`scripts/make-mqtt-certs.sh`). The next step is the scripts to create, start, stop, and delete the resources.
+- **Built and running on 2026-11-30.** `scripts/azure/` creates, starts, stops, and deletes the stack ([README](../scripts/azure/README.md)). The full path works: 12 simulated trucks log in to Event Grid with their certificates, ingest stores their readings in PostgreSQL, and the dashboard serves them over HTTPS with live updates. See [As built](#as-built-2026-11-30) for where it differs from this plan.
 
 ## Architecture
 
@@ -115,16 +115,41 @@ Four scripts using the Azure CLI (`az`), with everything in one resource group s
 
 The Event Grid steps come from `scripts/eventgrid-spike/provision.sh`. A new GitHub Actions workflow will build the images and push them to GHCR.
 
+## As built (2026-11-30)
+
+The stack matches the architecture above, with these differences, each forced by what the
+free account or the tools allow:
+
+| Plan | As built | Why |
+|---|---|---|
+| Images in GHCR, built by a GitHub Actions workflow | **Azure Container Registry Basic** (about $0.17/day), images built with the **local Docker** and pushed (`build.sh`) | The repo is private, so GHCR images are private and Azure would need a GitHub token. ACR Tasks (`az acr build`) are blocked for free-account subscriptions (`TasksOperationsNotAllowed`); `az acr login` gives Docker a short-lived Azure token, so no password is handled. |
+| Everything in East US | Registry, identity, and logs in East US; **database, Event Grid, and apps in Central US** | This account can't create PostgreSQL Flexible Server in East US, East US 2, South Central US, West US 2, or Canada East ("location is restricted"). The database, broker, and apps stay together for low latency. |
+| Two ingest replicas sharing `$share` | **One ingest replica** | Ingest keeps a fixed MQTT client id so the broker holds its persistent session across restarts. Two replicas would need two stable ids, and Container Apps replicas don't have stable names. |
+| The browser calls the API | **Only the dashboard is public**; its nginx (`scripts/azure/nginx.conf`) forwards `/api`, `/swagger`, and `/hubs` to the internal `cargo-api` | One HTTPS origin, as with Caddy on the VPS. The proxy must use HTTP/1.1: Container Apps' internal ingress answers HTTP/1.0 with 426. |
+| — | The **simulator runs as a fifth Container App** | The whole cloud edition starts and stops together (Sean's choice). |
+| `az containerapp create --yaml` | Apps are deployed with a **direct ARM `PUT`** (`az rest`) | Azure CLI 2.92 rejects the same definition through `--yaml` ("could not be converted to System.Boolean"). |
+
+Code changes: the simulator now trusts the system's root certificates when its certificate
+folder has no `ca.crt` (Event Grid's server certificate is public), and it accepts
+lower-case certificate file names (Container Apps mounts secrets as files named after
+lower-case secret names). Neither changes the VPS, which has `ca.crt`.
+
+Measured: `up.sh` about 15 to 20 minutes from nothing (most of it the database and the
+first image push); `stop.sh` about 4 minutes; `start.sh` about 7 minutes. After `start.sh`
+readings arrive within about a minute. Running costs about $0.20 an hour; stopped, about
+$0.30 a day (database storage and the registry).
+
 ## Open questions and next steps
 
-- [ ] Does Azure PostgreSQL Flexible Server offer TimescaleDB 2.17 on PostgreSQL 16, matching our `timescaledb:2.17.2-pg16` image?
-- [ ] Can a deleted namespace be recreated right away with the same name? If not, `stop` should keep it during short breaks or `start` should pick a new name and update the settings.
-- [ ] Where does the CA private key live (a password manager or Key Vault), and who issues new certificates?
-- [ ] How do the simulator and ingest get their certificates in Azure (Container Apps secrets or Key Vault references)?
+- [x] ~~Does Azure PostgreSQL Flexible Server offer TimescaleDB on PostgreSQL 16?~~ Yes. `timescaledb` and `btree_gist` are allow-listed and TimescaleDB is preloaded (`up.sh`); all migrations (V001 to V011) and the dev seed run unchanged.
+- [x] ~~Can a deleted namespace be recreated right away with the same name?~~ Yes, with the same host name (tested with `stop.sh` then `start.sh`), so the apps need no changes.
+- [x] ~~Where does the CA private key live?~~ Azure has its own CA (`scripts/azure/make-certs.sh`), kept in `scripts/azure/out/certs/` (gitignored) on the machine that runs the scripts. The VPS's CA key never leaves the VPS. Rerunning `make-certs.sh` issues certificates for new identities.
+- [x] ~~How do the simulator and ingest get their certificates in Azure?~~ As Container Apps secrets mounted as files in `/mnt/mqtt-certs` (`scripts/azure/apps.py`).
 - [x] ~~Does Event Grid keep a retained Last Will and deliver retained messages to wildcard subscribers?~~ Yes (spike T1 and T2).
 - [x] ~~Can two ingest replicas share one identity?~~ Yes (spike T5).
 - [x] ~~Switch the simulator, ingest, and Mosquitto to certificates (replaces the Nov 25 TLS item).~~ Done; see change 1.
-- [ ] Write the `up`, `start`, `stop`, and `teardown` scripts and the GHCR build workflow.
+- [x] ~~Write the `up`, `start`, `stop`, and `teardown` scripts.~~ Done (`scripts/azure/`). No GHCR workflow: images go to ACR (see As built).
+- [ ] Delete the resource group with `teardown.sh` after the Dec 9 recording, before the credit ends (about Dec 13).
 
 ## Sources
 
