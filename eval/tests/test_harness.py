@@ -3,8 +3,15 @@
 import json
 from datetime import UTC, datetime, timedelta
 
-from coldchain_eval.modes import Mode, RunSpec
-from coldchain_eval.scenarios import EVAL_TRUCK, plan_run, run_name
+from coldchain_eval.modes import Case, Mode, RunSpec, matrix
+from coldchain_eval.scenarios import (
+    EVAL_TRUCK,
+    FAULT_AT_MIN,
+    FREEZE_LEAD_MIN,
+    FREEZE_MIN,
+    plan_run,
+    run_name,
+)
 from coldchain_eval.score import StoredExcursion, StoredReading, score
 from coldchain_eval.truth import Sample, excursions, load
 
@@ -39,6 +46,34 @@ def test_plan_orders_steps_and_covers_outage_and_fault() -> None:
     assert p.duration_min == 160                 # 30 min after the outage ends
     assert p.end == T0 + timedelta(minutes=160)
     json.dumps(p.scenario)  # must serialize for the simulator
+
+
+def test_freeze_case_puts_the_whole_excursion_inside_the_outage() -> None:
+    spec = RunSpec(Mode.A, 60, 9, 12, 560, Case.FREEZE)
+    p = plan_run("b", 1, spec, DAY)
+    steps = p.scenario["steps"]
+    assert p.name == "eval_b_01_a_o60_fp9_frz"
+    assert p.scenario["ambient"]["profile"] == "mild_day"
+    fault = next(s for s in steps if s["action"] == "fault")
+    assert (fault["fault"], fault["at_min"], fault["duration_min"]) == ("freeze", 10, 45)
+    modem = [(s["at_min"], s["state"]) for s in steps if s["action"] == "modem"]
+    assert modem == [(30, "offline"), (90, "online")]
+    # Measured with the simulator's thermal model: below 0 °C from about 39 to 65 min.
+    # Both ends must fall inside the outage, with room for the noise near 0 °C.
+    excursion_start = FAULT_AT_MIN + FREEZE_LEAD_MIN
+    excursion_end = FAULT_AT_MIN + FREEZE_MIN + 10
+    assert modem[0][0] + 5 <= excursion_start and excursion_end + 15 <= modem[1][0]
+    assert p.duration_min == 120
+    json.dumps(p.scenario)
+
+
+def test_freeze_matrix_is_one_a_b_pair_and_heat_is_unchanged() -> None:
+    assert matrix(case=Case.FREEZE) == [
+        RunSpec(Mode.A, 60, 9, 12, 560, Case.FREEZE),
+        RunSpec(Mode.B, 60, 9, 12, 560, Case.FREEZE),
+    ]
+    heat = matrix()
+    assert len(heat) == 24 and all(r.case is Case.HEAT for r in heat)
 
 
 def test_true_excursion_spans_consecutive_hot_samples() -> None:

@@ -59,6 +59,19 @@ excursion starts `offset` minutes from the outage start (-5, 0 or +5), for 1, 5,
 The processor checks every 15 s of wall time, so at the default 30x speed the detection
 delay has a resolution of about 7.5 simulated minutes.
 
+### The short-freeze case (`--case freeze`)
+
+In the heat matrix above, the cargo stays over the limit to the end of every run, so
+every excursion outlasts the outage and Mode A always sees its tail: Mode A's recall is
+1 even though it loses readings. The freeze case is an excursion that starts **and ends**
+inside an outage, so Mode A should miss it entirely.
+
+TRK-07 parks at minute 10 under a 45 min freeze (-15 °C ambient) on a `mild_day`. Its
+cargo drops below 0 °C at about 39 min, bottoms near -2.4 °C, and is back above 0 °C at
+about 65 min (measured with the simulator's thermal model). The modem is offline from
+30 to 90 min (60 min, the excursion starting 9 min in). It's one A/B pair; run names
+end in `_frz`, and the summary's `case` column tells the two cases apart.
+
 ## Running a batch on the VPS
 
 The runs need the whole stack, so they run on the VPS from the repository root. The live
@@ -91,6 +104,7 @@ alias coldchain-eval='PYTHONPATH=eval/src eval/.venv/bin/python -m coldchain_eva
 coldchain-eval run --dry-run      # writes the scenarios, prints the plan
 coldchain-eval run --only 2       # one A/B pair (about 12 minutes)
 coldchain-eval run                # the full matrix
+coldchain-eval run --case freeze  # the short-freeze A/B pair (about 10 minutes)
 coldchain-eval summarize --batch <batch id from the run names>
 ```
 
