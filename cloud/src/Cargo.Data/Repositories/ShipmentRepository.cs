@@ -1,4 +1,3 @@
-using Cargo.Data.Excursions;
 using Cargo.Data.Models;
 using Dapper;
 using Npgsql;
@@ -6,51 +5,56 @@ using Npgsql;
 namespace Cargo.Data.Repositories;
 
 /// <summary>
-/// TODO (Nov 18, Leo): list and get-by-id queries for shipments. Take NpgsqlDataSource in
-/// the constructor, as TruckRepository does. web/mocks/export.sql has reference SQL for
-/// every response. Shipment data comes from the V003 views.
+/// Shipments: list and detail for the API, create/depart/arrive and reviews, and the
+/// processor's verdict updates and lifecycle queries. Seeded shipments
+/// (shipments.seeded, V010) keep their hand-written verdicts.
 /// </summary>
 
 public sealed class ShipmentRepository(NpgsqlDataSource db)
 {
+    /// <summary>The ShipmentSummary columns (as ShipmentRow), shared by ListAsync and GetByIdAsync.</summary>
+    private const string SummarySelect = """
+        SELECT
+            s.shipment_id AS ShipmentId,
+            s.batch_id AS BatchId,
+            s.beer_name AS BeerName,
+            s.brewer AS Brewer,
+            s.container_type AS ContainerType,
+            s.carrier_id AS CarrierId,
+            c.name AS CarrierName,
+            s.truck_id AS TruckId,
+            t.refrigerated AS Refrigerated,
+            s.origin_name AS OriginName,
+            s.origin_zip AS OriginZip,
+            s.origin_lat AS OriginLat,
+            s.origin_lon AS OriginLon,
+            s.destination_name AS DestinationName,
+            s.destination_zip AS DestinationZip,
+            s.destination_lat AS DestinationLat,
+            s.destination_lon AS DestinationLon,
+            s.departed_at AS DepartedAt,
+            s.arrived_at AS ArrivedAt,
+            CASE
+                WHEN s.departed_at IS NULL THEN 'scheduled'
+                WHEN s.arrived_at IS NULL THEN 'in_transit'
+                ELSE 'arrived'
+            END AS Status,
+            s.verdict AS Verdict,
+            array_to_json(s.flag_types)::text AS FlagTypesJson,
+            s.verdict_updated_at AS VerdictUpdatedAt,
+            s.review_outcome AS ReviewOutcome,
+            (SELECT count(*)::int FROM excursions e
+             WHERE e.shipment_id = s.shipment_id) AS ExcursionCount
+        FROM shipments s
+        JOIN carriers c ON c.carrier_id = s.carrier_id
+        JOIN trucks t ON t.truck_id = s.truck_id
+        """;
+
     public async Task<IReadOnlyList<ShipmentSummary>> ListAsync(
         CancellationToken ct)
     {
-        const string sql = """
-            SELECT
-                s.shipment_id AS ShipmentId,
-                s.batch_id AS BatchId,
-                s.beer_name AS BeerName,
-                s.brewer AS Brewer,
-                s.container_type AS ContainerType,
-                s.carrier_id AS CarrierId,
-                c.name AS CarrierName,
-                s.truck_id AS TruckId,
-                t.refrigerated AS Refrigerated,
-                s.origin_name AS OriginName,
-                s.origin_zip AS OriginZip,
-                s.origin_lat AS OriginLat,
-                s.origin_lon AS OriginLon,
-                s.destination_name AS DestinationName,
-                s.destination_zip AS DestinationZip,
-                s.destination_lat AS DestinationLat,
-                s.destination_lon AS DestinationLon,
-                s.departed_at AS DepartedAt,
-                s.arrived_at AS ArrivedAt,
-                CASE
-                    WHEN s.departed_at IS NULL THEN 'scheduled'
-                    WHEN s.arrived_at IS NULL THEN 'in_transit'
-                    ELSE 'arrived'
-                END AS Status,
-                s.verdict AS Verdict,
-                array_to_json(s.flag_types)::text AS FlagTypesJson,
-                s.verdict_updated_at AS VerdictUpdatedAt,
-                s.review_outcome AS ReviewOutcome,
-                (SELECT count(*)::int FROM excursions e
-                 WHERE e.shipment_id = s.shipment_id) AS ExcursionCount
-            FROM shipments s
-            JOIN carriers c ON c.carrier_id = s.carrier_id
-            JOIN trucks t ON t.truck_id = s.truck_id
+        const string sql = SummarySelect + """
+
             ORDER BY s.departed_at DESC NULLS FIRST, s.shipment_id;
             """;
 
@@ -129,41 +133,9 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
         string shipmentId,
         CancellationToken ct)
     {
-        var sql = """
-        SELECT
-            s.shipment_id AS ShipmentId,
-            s.batch_id AS BatchId,
-            s.beer_name AS BeerName,
-            s.brewer AS Brewer,
-            s.container_type AS ContainerType,
-            s.carrier_id AS CarrierId,
-            c.name AS CarrierName,
-            s.truck_id AS TruckId,
-            t.refrigerated AS Refrigerated,
-            s.origin_name AS OriginName,
-            s.origin_zip AS OriginZip,
-            s.origin_lat AS OriginLat,
-            s.origin_lon AS OriginLon,
-            s.destination_name AS DestinationName,
-            s.destination_zip AS DestinationZip,
-            s.destination_lat AS DestinationLat,
-            s.destination_lon AS DestinationLon,
-            s.departed_at AS DepartedAt,
-            s.arrived_at AS ArrivedAt,
-            CASE
-                WHEN s.departed_at IS NULL THEN 'scheduled'
-                WHEN s.arrived_at IS NULL THEN 'in_transit'
-                ELSE 'arrived'
-            END AS Status,
-            s.verdict AS Verdict,
-            array_to_json(s.flag_types)::text AS FlagTypesJson,
-            s.verdict_updated_at AS VerdictUpdatedAt,
-            s.review_outcome AS ReviewOutcome,
-            (SELECT count(*)::int FROM excursions e
-             WHERE e.shipment_id = s.shipment_id) AS ExcursionCount
-        FROM shipments s
-        JOIN carriers c ON c.carrier_id = s.carrier_id
-        JOIN trucks t ON t.truck_id = s.truck_id
+        // The raw literal's first line is blank, so WHERE starts on a new line.
+        var sql = SummarySelect + """
+
         WHERE s.shipment_id = @ShipmentId;
 
         SELECT
@@ -259,9 +231,6 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
         string[] flagTypes,
         CancellationToken ct)
     {
-        if (SeededShipments.Contains(shipmentId))
-            return false;
-
         // The update and its verdict_changed alert are one statement. Every CTE
         // reads the same snapshot, so "previous" sees the verdict before the update.
         // Severity: warning when the new verdict is Flagged or Incomplete, else info.
@@ -280,14 +249,7 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
                 WHERE s.shipment_id = @ShipmentId
                   AND (s.verdict <> @Verdict
                        OR s.flag_types <> @FlagTypes::text[])
-                  AND NOT EXISTS (
-                      SELECT 1 FROM readings r
-                      WHERE r.shipment_id = s.shipment_id
-                        AND r.boot_id LIKE 'seed%')
-                  AND NOT EXISTS (
-                      SELECT 1 FROM excursions e
-                      WHERE e.shipment_id = s.shipment_id
-                        AND e.source = 'seed')
+                  AND NOT s.seeded
                 RETURNING s.shipment_id, s.truck_id, s.verdict, s.flag_types,
                           s.verdict_updated_at
             )
@@ -541,6 +503,7 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
             FROM shipments
             WHERE lifecycle_changed_at >= @Since
               AND lifecycle_changed_at < @Until
+              AND NOT seeded
             ORDER BY shipment_id;
             """;
 
@@ -549,7 +512,7 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
         var ids = await conn.QueryAsync<string>(new CommandDefinition(
             sql, new { Since = since, Until = until }, cancellationToken: ct));
 
-        return ids.Where(id => !SeededShipments.Contains(id)).ToList();
+        return ids.AsList();
     }
 
     private static async Task<ShipmentTimes?> ReadTimesAsync(

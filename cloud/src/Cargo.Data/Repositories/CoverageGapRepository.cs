@@ -7,7 +7,7 @@ namespace Cargo.Data.Repositories;
 /// <summary>
 /// Coverage gaps: runs of sequence numbers missing from a truck boot. Readings and device
 /// events share one seq counter per boot, so a seq is missing only when it's in neither
-/// table. Seed boots (boot_id 'seed%') have hand-written gaps and are skipped.
+/// table. Seed boots (SeedData.SeedBoots) have hand-written gaps and are skipped.
 ///
 /// The processor calls, every cycle:
 ///   1. DetectAsync: for each boot that received data recently, find holes and record
@@ -47,12 +47,12 @@ public sealed class CoverageGapRepository(NpgsqlDataSource db)
         var boots = await conn.QueryAsync<(string TruckId, string BootId)>(new CommandDefinition(
             """
             SELECT truck_id, boot_id FROM readings
-            WHERE received_at >= @From AND boot_id NOT LIKE 'seed%'
+            WHERE received_at >= @From AND boot_id NOT LIKE @SeedBoots
             UNION
             SELECT truck_id, boot_id FROM device_events
-            WHERE received_at >= @From AND boot_id NOT LIKE 'seed%';
+            WHERE received_at >= @From AND boot_id NOT LIKE @SeedBoots;
             """,
-            new { From = from },
+            new { From = from, SeedData.SeedBoots },
             cancellationToken: ct));
 
         int recorded = 0;
@@ -179,8 +179,9 @@ public sealed class CoverageGapRepository(NpgsqlDataSource db)
                         WHERE e.truck_id = g.truck_id AND e.boot_id = g.boot_id
                           AND e.seq BETWEEN g.seq_from AND g.seq_to) present) AS Present
             FROM coverage_gaps g
-            WHERE g.state = 'open' AND g.boot_id NOT LIKE 'seed%';
+            WHERE g.state = 'open' AND g.boot_id NOT LIKE @SeedBoots;
             """,
+            new { SeedData.SeedBoots },
             cancellationToken: ct));
 
         int backfilled = 0, lost = 0;
@@ -243,14 +244,14 @@ public sealed class CoverageGapRepository(NpgsqlDataSource db)
             FROM connectivity_sessions c
             WHERE c.state = 'offline'
               AND c.started_at >= @From
-              AND coalesce(c.boot_id, '') NOT LIKE 'seed%'
+              AND coalesce(c.boot_id, '') NOT LIKE @SeedBoots
               AND NOT EXISTS (
                   SELECT 1 FROM alerts a
                   WHERE a.alert_type = 'offline'
                     AND a.truck_id = c.truck_id
                     AND a.raised_at = c.started_at);
             """,
-            new { From = from },
+            new { From = from, SeedData.SeedBoots },
             cancellationToken: ct));
     }
 
