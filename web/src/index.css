@@ -225,3 +225,21 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   background: var(--surface); color: var(--text); width: 100%; resize: vertical;
 }
 .review-who { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+
+/* fleet map */
+.fleet-map { padding: 0; overflow: hidden; }
+.fleet-map .legend { padding: 0 1rem 0.75rem; }
+.map-frame { height: 420px; width: 100%; background: var(--neutral-bg); }
+.leaflet-tooltip.truck-label {
+  background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  box-shadow: none; padding: 0 0.3rem; font-size: 0.72rem; font-weight: 600;
+}
+.leaflet-tooltip.truck-label::before { display: none; }
+.truck-popup { display: grid; gap: 0.2rem; font: 0.85rem system-ui, sans-serif; }
+/* Leaflet's stylesheet loads after this one, so these rules need the extra class. */
+.fleet-map .leaflet-popup-content-wrapper, .fleet-map .leaflet-popup-tip { background: var(--surface); color: var(--text); }
+@media (prefers-color-scheme: dark) {
+  /* Dark tiles from the standard OSM ones, so the map doesn't glare in dark mode. */
+  .map-frame .leaflet-tile { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9); }
+}
+@media (max-width: 640px) { .map-frame { height: 320px; } }

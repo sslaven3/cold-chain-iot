@@ -195,7 +195,7 @@ None of these are committed. Several already have scaffolding in the repo; it st
 - **More testing:** broader Testcontainers coverage of ingest, processor and API.
 
 **Dashboard**
-- Fleet map (Leaflet + OSM tiles), incident replay, alert feed and review flow (done 2026-11-30), report export, live updates over SignalR.
+- Fleet map (Leaflet + OSM tiles; **done 2026-11-30**), incident replay, alert feed and review flow (done 2026-11-30), report export, live updates over SignalR.
 
 **Evaluation**
 - **Mode B2:** buffered with live-first replay.
@@ -227,6 +227,7 @@ None of these are committed. Several already have scaffolding in the repo; it st
 - 2026-11-30: The processor raises alerts (V007): one per new excursion, critical for heat and freeze and marked retroactive when found only in buffered readings, plus a `verdict_changed` alert whenever a shipment's verdict or flags change. An excursion that later stops being detected is deleted and its alert kept, unlinked, as history (this replaces the earlier rule that an alert keeps its excursion). The dashboard has an Alerts page and acknowledge, which writes `audit_log`.
 - 2026-11-30: The processor tracks coverage gaps (V008). Readings and device events share a seq counter per boot, so a gap is a seq missing from both. A hole is recorded once it has lasted 60 s (brief reordering between the two ingest workers never counts), then backfilled when all its messages arrive or lost after 10 minutes. Holes found more than an hour after the fact are skipped: before 2026-11-22 device events weren't stored, so on the VPS 1,463 of 1,488 historical holes are single seqs, mostly door events rather than lost readings. Tracking covers data from the deploy onward. Offline alerts come from recent offline connectivity sessions.
 - 2026-11-30: Reviews: `POST /api/shipments/{id}/reviews` records a reviewer's outcome on an arrived shipment, behind the write key. `reviews` stays append-only, so a re-review adds a row and the latest outcome is copied to `shipments.review_outcome`, with an `audit_log` entry in the same statement. The dashboard's Needs review filter lists arrived shipments that are flagged or incomplete and have no review.
+- 2026-11-30: Fleet map on the Trucks page: Leaflet with standard OpenStreetMap tiles (attributed; light use within the OSM tile policy), each truck at its latest reading's GPS position and colored by the same status rules as the table (now in `web/src/truckStatus.ts`), with a popup linking its in-transit shipment. No API change.
 
 ## 13. Open decisions
 
