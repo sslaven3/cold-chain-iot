@@ -102,7 +102,8 @@ export default function TimelineChart({ timeline, profile, excursions, gaps, inT
 
             {gaps.map((g) => (
               <ReferenceArea key={`gap-${g.id}`} x1={ms(g.gapStartTime)} x2={g.gapEndTime ? ms(g.gapEndTime) : to}
-                fill={g.state === 'lost' ? 'var(--nodata)' : 'var(--backfilled)'} fillOpacity={0.25}
+                fill={g.state === 'lost' ? 'var(--nodata)' : g.state === 'open' ? 'var(--warn)' : 'var(--backfilled)'}
+                fillOpacity={0.25}
                 ifOverflow="hidden" />
             ))}
             {tempExcursions.map((e) => (

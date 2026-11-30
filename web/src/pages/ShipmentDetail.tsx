@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import {
   api, ApiError, saveWriteKey, savedWriteKey, usingMocks,
-  type Alert, type Excursion, type ShipmentDetail as Detail, type Timeline,
+  type Alert, type CoverageGap, type Excursion, type ShipmentDetail as Detail, type Timeline,
 } from '../api/client'
 import AlertList from '../components/AlertList'
 import { FlagChips, VerdictBadge } from '../components/Badges'
@@ -149,6 +149,32 @@ export default function ShipmentDetail() {
       <ShipmentAlerts shipmentId={s.shipmentId} version={version} />
 
       <div className="card">
+        <h2>Sequence gaps</h2>
+        <p className="sub">
+          Messages missing by sequence number: open while missing, backfilled when the truck
+          replayed them late, lost if they never arrived.
+        </p>
+        {s.coverageGaps.length === 0
+          ? <p className="muted">{s.status === 'scheduled' ? 'Not departed yet.' : 'None: every message arrived.'}</p>
+          : (
+            <ul className="plain">
+              {s.coverageGaps.map((g) => (
+                <li key={g.id}>
+                  <span className={`chip gap-${g.state}`}>{gapLabel[g.state]}</span>{' '}
+                  seq {g.seqFrom}–{g.seqTo} ({g.seqTo - g.seqFrom + 1} messages),{' '}
+                  {fmtDateTime(g.gapStartTime)} – {g.gapEndTime ? fmtDateTime(g.gapEndTime) : 'now'}
+                  <div className="sub">
+                    Found {fmtDateTime(g.detectedAt)}
+                    {g.resolvedAt && `, ${g.state === 'lost' ? 'given up' : 'filled'} ${fmtDateTime(g.resolvedAt)}`}
+                    {' '}· boot {g.bootId}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+      </div>
+
+      <div className="card">
         <h2>No Data periods</h2>
         {timeline.from == null ? <p className="muted">Not departed yet.</p>
           : noData.length === 0 ? <p className="muted">Readings cover every {timeline.bucketMinutes}-minute period.</p> : (
@@ -234,6 +260,12 @@ function LifecycleActions({ shipment, onChanged }: { shipment: Detail; onChanged
       {message && <p className="error" role="alert">{message}</p>}
     </div>
   )
+}
+
+const gapLabel: Record<CoverageGap['state'], string> = {
+  open: 'missing',
+  backfilled: 'arrived late',
+  lost: 'lost',
 }
 
 const Back = () => <p><Link to="/shipments">← All shipments</Link></p>
