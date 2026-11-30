@@ -240,7 +240,8 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
     /// <summary>
     /// Stores the processor's verdict and flag types. verdict_updated_at moves
     /// only when one of them changes. Seeded shipments keep their hand-written
-    /// verdicts. Returns true when the row changed.
+    /// verdicts. A change also raises a verdict_changed alert. Returns true when
+    /// the row changed.
     /// </summary>
     public async Task<bool> UpdateVerdictAsync(
         string shipmentId,
@@ -251,22 +252,52 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
         if (SeededShipments.Contains(shipmentId))
             return false;
 
+        // The update and its verdict_changed alert are one statement. Every CTE
+        // reads the same snapshot, so "previous" sees the verdict before the update.
+        // Severity: warning when the new verdict is Flagged or Incomplete, else info.
+        // The rows counted are the alerts inserted, one per changed shipment.
         const string sql = """
-            UPDATE shipments s
-            SET verdict = @Verdict,
-                flag_types = @FlagTypes,
-                verdict_updated_at = now()
-            WHERE s.shipment_id = @ShipmentId
-              AND (s.verdict <> @Verdict
-                   OR s.flag_types <> @FlagTypes::text[])
-              AND NOT EXISTS (
-                  SELECT 1 FROM readings r
-                  WHERE r.shipment_id = s.shipment_id
-                    AND r.boot_id LIKE 'seed%')
-              AND NOT EXISTS (
-                  SELECT 1 FROM excursions e
-                  WHERE e.shipment_id = s.shipment_id
-                    AND e.source = 'seed');
+            WITH previous AS (
+                SELECT verdict, flag_types
+                FROM shipments
+                WHERE shipment_id = @ShipmentId
+            ),
+            changed AS (
+                UPDATE shipments s
+                SET verdict = @Verdict,
+                    flag_types = @FlagTypes,
+                    verdict_updated_at = now()
+                WHERE s.shipment_id = @ShipmentId
+                  AND (s.verdict <> @Verdict
+                       OR s.flag_types <> @FlagTypes::text[])
+                  AND NOT EXISTS (
+                      SELECT 1 FROM readings r
+                      WHERE r.shipment_id = s.shipment_id
+                        AND r.boot_id LIKE 'seed%')
+                  AND NOT EXISTS (
+                      SELECT 1 FROM excursions e
+                      WHERE e.shipment_id = s.shipment_id
+                        AND e.source = 'seed')
+                RETURNING s.shipment_id, s.truck_id, s.verdict, s.flag_types,
+                          s.verdict_updated_at
+            )
+            INSERT INTO alerts (shipment_id, truck_id, alert_type, severity,
+                                retroactive, message, raised_at)
+            SELECT c.shipment_id, c.truck_id, 'verdict_changed',
+                   CASE WHEN c.verdict LIKE 'Flagged%' OR c.verdict LIKE 'Incomplete%'
+                        THEN 'warning' ELSE 'info' END,
+                   false,
+                   format('%s verdict changed from %s%s to %s%s', c.shipment_id,
+                          p.verdict,
+                          CASE WHEN cardinality(p.flag_types) > 0
+                               THEN ' (' || array_to_string(p.flag_types, ', ') || ')'
+                               ELSE '' END,
+                          c.verdict,
+                          CASE WHEN cardinality(c.flag_types) > 0
+                               THEN ' (' || array_to_string(c.flag_types, ', ') || ')'
+                               ELSE '' END),
+                   c.verdict_updated_at
+            FROM changed c CROSS JOIN previous p;
             """;
 
         await using var conn = await db.OpenConnectionAsync(ct);

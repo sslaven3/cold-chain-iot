@@ -188,14 +188,14 @@ None of these are committed. Several already have scaffolding in the repo; it st
 
 **Cloud side**
 - **Ingest hardening:** persistent session (clean session off) and shared subscription `$share/ingest/...` for 1–2 workers; manual acknowledgement after the database commit; batching through a `Channel<T>` with multi-row `INSERT ... unnest` or COPY; duplicate and lateness counts in `ingest_stats`; invalid messages stored in `rejected_messages`; `NOTIFY readings_ingested` after commit.
-- **Processor features:** sequence-gap tracking (`coverage_gaps`: open → backfilled or lost), connectivity sessions from status/LWT, re-evaluation of dirty windows when late data arrives, live and labelled **retroactive** alerts, minimum-duration and degree-minute excursion rules.
+- **Processor features:** sequence-gap tracking (`coverage_gaps`: open → backfilled or lost), connectivity sessions from status/LWT, re-evaluation of dirty windows when late data arrives, live and labelled **retroactive** alerts (**done 2026-11-30** for excursions and verdict changes; coverage-gap and offline alerts still to do), minimum-duration and degree-minute excursion rules.
 - **SENG564 audit workflow:** shipment verdicts (Not Flagged · Flagged · Incomplete / Unable to Verify · Flagged + Incomplete), reviewer outcomes (Concern Found / No Concern Found / Not Enough Information), append-only `audit_log` entries.
-- **API additions:** `/timeline` and `/alerts` endpoints, review endpoints, CSV/PDF reports (QuestPDF, CsvHelper), SignalR live feed (`Cargo.Api/Hubs/LiveHub.cs`), API authentication for review actions.
+- **API additions:** `/timeline` endpoint (`/alerts` done 2026-11-30), review endpoints, CSV/PDF reports (QuestPDF, CsvHelper), SignalR live feed (`Cargo.Api/Hubs/LiveHub.cs`), API authentication for review actions.
 - **Ingest performance:** throughput and latency during a reconnect burst; batch-size tuning.
 - **More testing:** broader Testcontainers coverage of ingest, processor and API.
 
 **Dashboard**
-- Fleet map (Leaflet + OSM tiles), incident replay, alert feed, review flow, report export, live updates over SignalR.
+- Fleet map (Leaflet + OSM tiles), incident replay, alert feed (done 2026-11-30), review flow, report export, live updates over SignalR.
 
 **Evaluation**
 - **Mode B2:** buffered with live-first replay.
@@ -224,6 +224,7 @@ None of these are committed. Several already have scaffolding in the repo; it st
 - 2026-11-16: No live final presentation on Dec 2. Nov 25 is the last live demo and presentation; the final documentation and a recorded demo and presentation video are due Dec 9.
 - 2026-11-17: Excursion detection runs in `Cargo.Processor`, which re-checks each shipment that received readings every 15 seconds (PR #10). Readings are selected by `received_at`, so backfilled readings are checked when they arrive.
 - 2026-11-30: The `POST` shipment endpoints (create, depart, arrive) were added. Migration V006 adds `shipments.lifecycle_changed_at` so the processor re-evaluates a shipment that departs or arrives without new readings.
+- 2026-11-30: The processor raises alerts (V007): one per new excursion, critical for heat and freeze and marked retroactive when found only in buffered readings, plus a `verdict_changed` alert whenever a shipment's verdict or flags change. An excursion that later stops being detected is deleted and its alert kept, unlinked, as history (this replaces the earlier rule that an alert keeps its excursion). The dashboard has an Alerts page and acknowledge, which writes `audit_log`.
 
 ## 13. Open decisions
 

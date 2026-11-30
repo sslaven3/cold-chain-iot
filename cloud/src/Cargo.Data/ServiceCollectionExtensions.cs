@@ -26,6 +26,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ConnectivitySessionRepository>();
         services.AddScoped<ShipmentRepository>();
         services.AddSingleton<ExcursionRepository>();
+        services.AddSingleton<AlertRepository>();
         return services;
     }
 }

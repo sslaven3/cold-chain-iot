@@ -28,6 +28,42 @@ public sealed class ShipmentVerdictRepositoryTests(SeededDatabase db)
             new { ShipmentId = shipmentId });
 
     [Fact]
+    public async Task VerdictChange_RaisesOneAlertPerChange()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var shipmentId = await CreateTestShipmentAsync();
+
+        await using var dataSource =
+            NpgsqlDataSource.Create(db.ConnectionString);
+
+        var repository = new ShipmentRepository(dataSource);
+
+        await repository.UpdateVerdictAsync(
+            shipmentId, Verdicts.Incomplete, [], ct);
+        await repository.UpdateVerdictAsync(
+            shipmentId, Verdicts.Flagged, [ExcursionTypes.Heat], ct);
+        // No change: no alert.
+        await repository.UpdateVerdictAsync(
+            shipmentId, Verdicts.Flagged, [ExcursionTypes.Heat], ct);
+
+        var alerts = (await db.Connection.QueryAsync<(string Severity, string Message)>(
+            """
+            SELECT severity, message FROM alerts
+            WHERE shipment_id = @ShipmentId AND alert_type = 'verdict_changed'
+            ORDER BY id;
+            """,
+            new { ShipmentId = shipmentId })).ToList();
+
+        Assert.Equal(2, alerts.Count);
+        Assert.Equal(
+            ("warning", $"{shipmentId} verdict changed from Pending to {Verdicts.Incomplete}"),
+            alerts[0]);
+        Assert.Equal(
+            ("warning", $"{shipmentId} verdict changed from {Verdicts.Incomplete} to Flagged (heat)"),
+            alerts[1]);
+    }
+
+    [Fact]
     public async Task NewVerdict_IsStoredWithTimestamp()
     {
         var ct = TestContext.Current.CancellationToken;

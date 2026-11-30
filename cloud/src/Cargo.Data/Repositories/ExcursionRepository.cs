@@ -216,10 +216,11 @@ public sealed class ExcursionRepository(NpgsqlDataSource db)
                     @Detection,
                     @Completeness,
                     'processor'
-                );
+                )
+                RETURNING id;
                 """;
 
-                await conn.ExecuteAsync(new CommandDefinition(
+                var newId = await conn.ExecuteScalarAsync<long>(new CommandDefinition(
                     insertSql,
                     new
                     {
@@ -240,23 +241,34 @@ public sealed class ExcursionRepository(NpgsqlDataSource db)
                     },
                     transaction: tx,
                     cancellationToken: ct));
+
+                // A new excursion raises its alert (V007): critical for heat and
+                // freeze, retroactive when it was found only in buffered readings.
+                // Updates to an existing excursion don't raise another.
+                await conn.ExecuteAsync(new CommandDefinition(
+                    "SELECT raise_excursion_alert(@Id);",
+                    new { Id = newId },
+                    transaction: tx,
+                    cancellationToken: ct));
             }
         }
 
-        // Remove obsolete processor-generated excursions,
-        // but preserve anything referenced by an alert.
+        // Remove obsolete processor-generated excursions (for example, one that
+        // backfilled readings merged into another). Every processor excursion has
+        // an alert (V007); the alert stays as history, detached from the deleted
+        // excursion, so the shipment's excursions always match what the detector
+        // (and so the verdict) sees.
         foreach (var obsolete in existing.Where(
             e => !matchedIds.Contains(e.Id)))
         {
             const string deleteSql = """
-            DELETE FROM excursions e
-            WHERE e.id = @Id
-              AND e.source = 'processor'
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM alerts a
-                  WHERE a.excursion_id = e.id
-              );
+            UPDATE alerts
+            SET excursion_id = NULL
+            WHERE excursion_id = @Id;
+
+            DELETE FROM excursions
+            WHERE id = @Id
+              AND source = 'processor';
             """;
 
             await conn.ExecuteAsync(new CommandDefinition(

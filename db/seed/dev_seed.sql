@@ -454,12 +454,7 @@ BEGIN
     SELECT e.shipment_id, e.truck_id, e.id, 'excursion',
            CASE WHEN e.excursion_type IN ('heat', 'freeze') THEN 'critical' ELSE 'warning' END,
            e.detection = 'retroactive',
-           format('%s excursion on %s: peak %s%s%s', initcap(e.excursion_type), e.shipment_id,
-                  round(e.peak_value::numeric, 1),
-                  CASE e.excursion_type WHEN 'light' THEN ' lux' WHEN 'shock' THEN ' g'
-                                        ELSE ' C' END,
-                  CASE WHEN e.detection = 'retroactive'
-                       THEN ' (found after late data arrived)' ELSE '' END),
+           excursion_alert_message(e),   -- V007, the processor's wording
            e.detected_at,
            CASE WHEN s.review_outcome IS NOT NULL THEN e.detected_at + interval '20 min' END,
            CASE WHEN s.review_outcome IS NOT NULL THEN 'qc.demo' END
