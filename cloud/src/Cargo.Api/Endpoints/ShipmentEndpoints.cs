@@ -11,6 +11,8 @@ namespace Cargo.Api.Endpoints;
 ///   - POST /api/shipments creates a scheduled shipment (201, verdict Pending).
 ///   - POST /api/shipments/{id}/depart and /arrive set departedAt and arrivedAt.
 ///     The body is optional: { "at": "...Z" } for scenarios on past dates, default now.
+/// The POST endpoints need the X-Api-Key write key (WriteKeyFilter): 401 without it,
+/// 403 when the server has none configured.
 /// Input errors are 400 with a ValidationProblem keyed by field. A missing shipment is 404.
 /// A change that conflicts with the shipment's state or its truck is 409.
 /// </summary>
@@ -85,7 +87,8 @@ public static partial class ShipmentEndpoints
                 _ => throw new InvalidOperationException($"Unexpected result {result}."),
             };
         })
-        .WithName("CreateShipment");
+        .WithName("CreateShipment")
+        .RequireWriteKey();
 
 
         shipments.MapPost("/{id}/depart", async (
@@ -111,7 +114,8 @@ public static partial class ShipmentEndpoints
                 _ => throw new InvalidOperationException($"Unexpected result {result}."),
             };
         })
-        .WithName("DepartShipment");
+        .WithName("DepartShipment")
+        .RequireWriteKey();
 
 
         shipments.MapPost("/{id}/arrive", async (
@@ -138,7 +142,8 @@ public static partial class ShipmentEndpoints
                 _ => throw new InvalidOperationException($"Unexpected result {result}."),
             };
         })
-        .WithName("ArriveShipment");
+        .WithName("ArriveShipment")
+        .RequireWriteKey();
 
 
         return api;

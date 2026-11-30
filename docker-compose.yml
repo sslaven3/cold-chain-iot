@@ -147,6 +147,8 @@ services:
     environment:
       <<: *dotnet-env
       ASPNETCORE_URLS: http://+:8080
+      # empty = shipment POST endpoints off (403); see .env.example
+      Api__WriteKey: ${API_WRITE_KEY:-}
     depends_on:
       migrate:
         condition: service_completed_successfully

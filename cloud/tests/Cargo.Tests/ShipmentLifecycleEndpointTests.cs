@@ -23,7 +23,7 @@ public sealed class ShipmentLifecycleEndpointTests(SeededDatabase db)
     {
         var ct = TestContext.Current.CancellationToken;
         using var factory = new CargoApiFactory(db.ConnectionString);
-        using var client = factory.CreateClient();
+        using var client = factory.CreateWriterClient();
 
         var response = await client.PostAsJsonAsync(
             "/api/shipments", Body("API-CREATE-1", "TRK-01"), ct);
@@ -53,7 +53,7 @@ public sealed class ShipmentLifecycleEndpointTests(SeededDatabase db)
     {
         var ct = TestContext.Current.CancellationToken;
         using var factory = new CargoApiFactory(db.ConnectionString);
-        using var client = factory.CreateClient();
+        using var client = factory.CreateWriterClient();
 
         var response = await client.PostAsJsonAsync("/api/shipments", Body(null, "TRK-01"), ct);
 
@@ -67,7 +67,7 @@ public sealed class ShipmentLifecycleEndpointTests(SeededDatabase db)
     {
         var ct = TestContext.Current.CancellationToken;
         using var factory = new CargoApiFactory(db.ConnectionString);
-        using var client = factory.CreateClient();
+        using var client = factory.CreateWriterClient();
 
         var response = await client.PostAsJsonAsync("/api/shipments", Body("SHIP-0003", "TRK-01"), ct);
 
@@ -82,7 +82,7 @@ public sealed class ShipmentLifecycleEndpointTests(SeededDatabase db)
     {
         var ct = TestContext.Current.CancellationToken;
         using var factory = new CargoApiFactory(db.ConnectionString);
-        using var client = factory.CreateClient();
+        using var client = factory.CreateWriterClient();
 
         var body = Body($"API-BADREF-{field}", "TRK-01");
         body[field] = "does-not-exist";
@@ -99,7 +99,7 @@ public sealed class ShipmentLifecycleEndpointTests(SeededDatabase db)
         var ct = TestContext.Current.CancellationToken;
         // Validation runs before the database is touched.
         using var factory = new CargoApiFactory(CargoApiFactory.NoDatabase);
-        using var client = factory.CreateClient();
+        using var client = factory.CreateWriterClient();
 
         var body = Body("has spaces", "TRK-01");
         body["beerName"] = " ";
@@ -122,7 +122,7 @@ public sealed class ShipmentLifecycleEndpointTests(SeededDatabase db)
         var ct = TestContext.Current.CancellationToken;
         var truck = await AddTruckAsync("TST-LIFE", ct);
         using var factory = new CargoApiFactory(db.ConnectionString);
-        using var client = factory.CreateClient();
+        using var client = factory.CreateWriterClient();
         await CreateAsync(client, "API-LIFE-1", truck, ct);
 
         var depart = await client.PostAsJsonAsync(
@@ -150,7 +150,7 @@ public sealed class ShipmentLifecycleEndpointTests(SeededDatabase db)
         var ct = TestContext.Current.CancellationToken;
         var truck = await AddTruckAsync("TST-NOW", ct);
         using var factory = new CargoApiFactory(db.ConnectionString);
-        using var client = factory.CreateClient();
+        using var client = factory.CreateWriterClient();
         await CreateAsync(client, "API-NOW-1", truck, ct);
         var before = DateTime.UtcNow.AddMinutes(-1);
 
@@ -170,7 +170,7 @@ public sealed class ShipmentLifecycleEndpointTests(SeededDatabase db)
         var ct = TestContext.Current.CancellationToken;
         var truck = await AddTruckAsync("TST-TWICE", ct);
         using var factory = new CargoApiFactory(db.ConnectionString);
-        using var client = factory.CreateClient();
+        using var client = factory.CreateWriterClient();
         await CreateAsync(client, "API-TWICE-1", truck, ct);
 
         await client.PostAsJsonAsync("/api/shipments/API-TWICE-1/depart", new { at = Departed }, ct);
@@ -185,7 +185,7 @@ public sealed class ShipmentLifecycleEndpointTests(SeededDatabase db)
         var ct = TestContext.Current.CancellationToken;
         var truck = await AddTruckAsync("TST-BUSY", ct);
         using var factory = new CargoApiFactory(db.ConnectionString);
-        using var client = factory.CreateClient();
+        using var client = factory.CreateWriterClient();
         await CreateAsync(client, "API-BUSY-1", truck, ct);
         await CreateAsync(client, "API-BUSY-2", truck, ct);
 
@@ -207,7 +207,7 @@ public sealed class ShipmentLifecycleEndpointTests(SeededDatabase db)
     {
         var ct = TestContext.Current.CancellationToken;
         using var factory = new CargoApiFactory(db.ConnectionString);
-        using var client = factory.CreateClient();
+        using var client = factory.CreateWriterClient();
         await CreateAsync(client, "API-NOTYET-1", "TRK-01", ct);
 
         var response = await client.PostAsync("/api/shipments/API-NOTYET-1/arrive", null, ct);
@@ -221,7 +221,7 @@ public sealed class ShipmentLifecycleEndpointTests(SeededDatabase db)
         var ct = TestContext.Current.CancellationToken;
         var truck = await AddTruckAsync("TST-ARR2", ct);
         using var factory = new CargoApiFactory(db.ConnectionString);
-        using var client = factory.CreateClient();
+        using var client = factory.CreateWriterClient();
         await CreateAsync(client, "API-ARR2-1", truck, ct);
         await client.PostAsJsonAsync("/api/shipments/API-ARR2-1/depart", new { at = Departed }, ct);
         await client.PostAsJsonAsync("/api/shipments/API-ARR2-1/arrive", new { at = Arrived }, ct);
@@ -238,7 +238,7 @@ public sealed class ShipmentLifecycleEndpointTests(SeededDatabase db)
         var ct = TestContext.Current.CancellationToken;
         var truck = await AddTruckAsync("TST-EARLY", ct);
         using var factory = new CargoApiFactory(db.ConnectionString);
-        using var client = factory.CreateClient();
+        using var client = factory.CreateWriterClient();
         await CreateAsync(client, "API-EARLY-1", truck, ct);
         await client.PostAsJsonAsync("/api/shipments/API-EARLY-1/depart", new { at = Departed }, ct);
 
@@ -256,7 +256,7 @@ public sealed class ShipmentLifecycleEndpointTests(SeededDatabase db)
     {
         var ct = TestContext.Current.CancellationToken;
         using var factory = new CargoApiFactory(db.ConnectionString);
-        using var client = factory.CreateClient();
+        using var client = factory.CreateWriterClient();
 
         var response = await client.PostAsync($"/api/shipments/DOES-NOT-EXIST/{action}", null, ct);
 
@@ -270,7 +270,7 @@ public sealed class ShipmentLifecycleEndpointTests(SeededDatabase db)
     {
         var ct = TestContext.Current.CancellationToken;
         using var factory = new CargoApiFactory(CargoApiFactory.NoDatabase);
-        using var client = factory.CreateClient();
+        using var client = factory.CreateWriterClient();
 
         var response = await client.PostAsJsonAsync("/api/shipments/ANY/depart", new { at }, ct);
 
@@ -284,7 +284,7 @@ public sealed class ShipmentLifecycleEndpointTests(SeededDatabase db)
         var ct = TestContext.Current.CancellationToken;
         var truck = await AddTruckAsync("TST-PROC", ct);
         using var factory = new CargoApiFactory(db.ConnectionString);
-        using var client = factory.CreateClient();
+        using var client = factory.CreateWriterClient();
         await CreateAsync(client, "API-PROC-1", truck, ct);
         var since = DateTimeOffset.UtcNow.AddMinutes(-1);
 
@@ -296,6 +296,47 @@ public sealed class ShipmentLifecycleEndpointTests(SeededDatabase db)
 
         Assert.Contains("API-PROC-1", ids);
         Assert.DoesNotContain(ids, SeededShipmentsContains);
+    }
+
+    [Fact]
+    public async Task Post_WithoutKey_Returns401_AndGetsStayOpen()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new CargoApiFactory(db.ConnectionString);
+        using var client = factory.CreateClient();
+
+        var create = await client.PostAsJsonAsync("/api/shipments", Body("API-NOKEY-1", "TRK-01"), ct);
+        var depart = await client.PostAsync("/api/shipments/SHIP-0009/depart", null, ct);
+        var list = await client.GetAsync("/api/shipments", ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, create.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, depart.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+    }
+
+    [Fact]
+    public async Task Post_WithWrongKey_Returns401()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new CargoApiFactory(db.ConnectionString);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Api-Key", "wrong-key");
+
+        var response = await client.PostAsJsonAsync("/api/shipments", Body("API-BADKEY-1", "TRK-01"), ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Post_WhenServerHasNoKey_Returns403()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new CargoApiFactory(CargoApiFactory.NoDatabase, writeKey: null);
+        using var client = factory.CreateWriterClient();
+
+        var response = await client.PostAsJsonAsync("/api/shipments", Body("API-OFF-1", "TRK-01"), ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     private static bool SeededShipmentsContains(string id) =>

@@ -22,6 +22,9 @@ gets settled in that PR, and this page is deleted once every endpoint exists.
 - Errors: a non-2xx status. A missing shipment is `404`. Invalid input is `400` with an
   ASP.NET `ValidationProblem` whose `errors` are keyed by field (`beerName`, `origin.lat`,
   `at`). A change that conflicts with the shipment's state or its truck is `409`.
+- Writes: every `POST` needs the API write key in an `X-Api-Key` header (`API_WRITE_KEY`
+  in `.env`), since Caddy exposes `/api/*` publicly. A missing or wrong key is `401`; with
+  no key configured on the server, writes are off and return `403`. `GET`s stay open.
 - Shipment data comes from the V003 views (`shipment_readings`,
   `shipment_device_events`), never `readings.shipment_id` directly.
 
