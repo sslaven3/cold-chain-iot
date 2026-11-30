@@ -248,7 +248,10 @@ HEAT_ID=""
 heat_run() {
   HEAT_LOG=$(mktemp)
   printf '%s$ coldchain-eval demo --speed 60%s\n' "$DIM" "$OFF"
+  # The run's shipment is created through the API (write key from .env); scoring
+  # reads the database directly.
   EVAL_DATABASE_URL="postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@127.0.0.1:5432/$POSTGRES_DB" \
+    EVAL_API_URL="https://$DOMAIN/api" EVAL_API_KEY="${API_WRITE_KEY:-}" \
     PYTHONPATH=eval/src "$EVAL_PY" -u -m coldchain_eval.cli demo --speed 60 >"$HEAT_LOG" 2>&1 &
   HEAT_PID=$!
   printf '\e7'   # save the cursor: each refresh redraws from here down
@@ -429,6 +432,12 @@ launch() {
   [ -n "$(docker compose ps -q truck-sim)" ] || { echo "truck-sim is not running: docker compose up -d" >&2; exit 1; }
   if [ "$HEAT" = 1 ] && [ ! -x "$EVAL_PY" ]; then
     echo "The heat-soak steps need the eval venv ($EVAL_PY, see eval/README.md)." >&2
+    echo "Set DEMO_HEAT=0 to run without them." >&2
+    exit 1
+  fi
+  if [ "$HEAT" = 1 ] && [ -z "${API_WRITE_KEY:-}" ]; then
+    echo "The heat-soak steps create their shipment through the API and need API_WRITE_KEY" >&2
+    echo "in .env (see .env.example), then: docker compose up -d cargo-api" >&2
     echo "Set DEMO_HEAT=0 to run without them." >&2
     exit 1
   fi

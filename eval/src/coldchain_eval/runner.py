@@ -1,8 +1,9 @@
 """Execute a batch of runs on the host that runs the Compose stack (the VPS).
 
-For each run: write its scenario, insert its EVAL- shipment, start a one-off simulator
-container (`docker compose run truck-sim`) with that scenario and uplink mode, wait for it
-to exit, give the processor time to evaluate the last readings, then score it.
+For each run: write its scenario, create its EVAL- shipment through the API (api.py),
+start a one-off simulator container (`docker compose run truck-sim`) with that scenario
+and uplink mode, wait for it to exit, give the processor time to evaluate the last
+readings, then score it.
 
 The live demo fleet uses the same truck ids, so it is stopped for the whole batch and
 started again afterwards, even if a run fails. Run from the repository root, as a user
@@ -22,6 +23,7 @@ from pathlib import Path
 from typing import IO
 
 from . import db
+from .api import Api
 from .modes import RunSpec
 from .scenarios import EVAL_TRUCK, PlannedRun, plan_run
 
@@ -48,6 +50,7 @@ def run_batch(specs: list[RunSpec], speed: float, dry_run: bool = False,
     scenario_dir = (RUNS_DIR / batch / "scenarios").resolve()
     scenario_dir.mkdir(parents=True, exist_ok=True)
 
+    api = None if dry_run else Api.from_env()
     with db.connect() if not dry_run else _NoDb() as conn:
         first_day = db.FIRST_DAY if dry_run else db.next_free_day(conn)
         plans = [plan_run(batch, i, spec, first_day + timedelta(days=i))
@@ -66,17 +69,17 @@ def run_batch(specs: list[RunSpec], speed: float, dry_run: bool = False,
         try:
             for p in plans:
                 log = scenario_dir.parent / f"{p.name}.log" if quiet else None
-                _run_one(conn, p, scenario_dir, speed, log)
+                _run_one(conn, api, p, scenario_dir, speed, log)
                 names.append(p.name)
         finally:
             compose("start", "truck-sim")
     return names
 
 
-def _run_one(conn, p: PlannedRun, scenario_dir: Path, speed: float,
+def _run_one(conn, api: Api, p: PlannedRun, scenario_dir: Path, speed: float,
              log: Path | None = None) -> None:
     shipment_id = shipment_id_for(p.name)
-    db.insert_shipment(conn, shipment_id, EVAL_TRUCK, p.start, p.end, p.scenario["description"])
+    api.create_eval_shipment(shipment_id, EVAL_TRUCK, p.start, p.end, p.scenario["description"])
     print(f"[{datetime.now(UTC):%H:%M:%S}] {p.name}: mode {p.spec.mode}, "
           f"{p.duration_min} sim min at {speed:g}x, shipment {shipment_id}", flush=True)
     if log:

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { api, usingMocks, type Excursion, type ShipmentDetail as Detail, type Timeline } from '../api/client'
+import { Link, useLocation, useParams } from 'react-router-dom'
+import {
+  api, ApiError, saveWriteKey, savedWriteKey, usingMocks,
+  type Excursion, type ShipmentDetail as Detail, type Timeline,
+} from '../api/client'
 import { FlagChips, VerdictBadge } from '../components/Badges'
 import TimelineChart from '../components/TimelineChart'
 import { between, deltaCToF, fmtDateTime, fmtTemp, statusLabel, tzLabel, shownFlags } from '../format'
@@ -25,13 +28,16 @@ const peak = (e: Excursion) =>
 
 export default function ShipmentDetail() {
   const { id = '' } = useParams()
+  // Set by the New shipment page when the shipment was created but couldn't depart.
+  const notice = (useLocation().state as { notice?: string } | null)?.notice
   const [data, setData] = useState<{ shipment: Detail; timeline: Timeline } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Bumped after depart or arrive, to reload the shipment and its timeline.
+  const [version, setVersion] = useState(0)
 
   useEffect(() => {
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | undefined
-    setData(null)
     setError(null)
     const refresh = () =>
       load(id)
@@ -44,10 +50,11 @@ export default function ShipmentDetail() {
         .catch((e: Error) => { if (!cancelled) setError(e.message) })
     refresh()
     return () => { cancelled = true; clearTimeout(timer) }
-  }, [id])
+  }, [id, version])
 
   if (error && !data) return <section><Back /><p className="error">Couldn't load {id}: {error}</p></section>
-  if (!data) return <section><Back /><p className="muted">Loading {id}…</p></section>
+  // A reload after depart or arrive keeps showing the old data; another shipment doesn't.
+  if (!data || data.shipment.shipmentId !== id) return <section><Back /><p className="muted">Loading {id}…</p></section>
 
   const { shipment: s, timeline } = data
   const noData = noDataPeriods(timeline)
@@ -90,6 +97,11 @@ export default function ShipmentDetail() {
           </dd>
         </div>
       </dl>
+
+      {notice && s.status === 'scheduled' && <p className="error" role="alert">{notice}</p>}
+      {s.status !== 'arrived' && !usingMocks && (
+        <LifecycleActions shipment={s} onChanged={() => setVersion((v) => v + 1)} />
+      )}
 
       <div className="card">
         <h2>Timeline</h2>
@@ -149,6 +161,49 @@ export default function ShipmentDetail() {
           )}
       </div>
     </section>
+  )
+}
+
+/** Depart or arrive the shipment now. The API needs the write key (X-Api-Key). */
+function LifecycleActions({ shipment, onChanged }: { shipment: Detail; onChanged: () => void }) {
+  const [writeKey, setWriteKey] = useState(savedWriteKey)
+  const [askKey, setAskKey] = useState(() => !savedWriteKey())
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const departing = shipment.status === 'scheduled'
+
+  async function act() {
+    setBusy(true)
+    setMessage(null)
+    saveWriteKey(writeKey.trim())
+    try {
+      if (departing) await api.depart(shipment.shipmentId)
+      else await api.arrive(shipment.shipmentId)
+      onChanged()
+    } catch (err) {
+      setMessage((err as Error).message)
+      if (err instanceof ApiError && err.status === 401) setAskKey(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="actions">
+      {askKey && (
+        <input type="password" autoComplete="off" placeholder="API write key" aria-label="API write key"
+          value={writeKey} onChange={(e) => setWriteKey(e.target.value)} />
+      )}
+      <button type="button" className="primary" disabled={busy || !writeKey.trim()} onClick={act}>
+        {busy ? 'Saving…' : departing ? 'Depart now' : 'Arrive now'}
+      </button>
+      <span className="sub">
+        {departing
+          ? `Starts the trip: readings from ${shipment.truckId} count from now.`
+          : 'Ends the trip. The verdict is final once the processor checks it.'}
+      </span>
+      {message && <p className="error" role="alert">{message}</p>}
+    </div>
   )
 }
 

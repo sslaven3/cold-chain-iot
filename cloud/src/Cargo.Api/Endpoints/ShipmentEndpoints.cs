@@ -1,19 +1,28 @@
+using System.Text.RegularExpressions;
+using Cargo.Data.Models;
 using Cargo.Data.Repositories;
 
 namespace Cargo.Api.Endpoints;
 
 /// <summary>
-/// TODO (Nov 18, Leo): read-only shipment endpoints. See contracts/api-draft.md.
+/// Shipment endpoints. See contracts/api-draft.md.
 ///   - GET /api/shipments returns ShipmentSummary[]: newest departure first, scheduled on top.
-///   - GET /api/shipments/{id} returns ShipmentDetail, or 404 if it doesn't exist.
-///     coverageGaps and reviews stay [] (stretch features).
-///   - Call api.MapShipmentEndpoints() in Program.cs, and register ShipmentRepository
-///     and ExcursionRepository in Cargo.Data's AddCargoData.
-/// The POST endpoints are stretch. Shipments are loaded with SQL for now.
+///   - GET /api/shipments/{id} returns ShipmentDetail, or 404.
+///   - POST /api/shipments creates a scheduled shipment (201, verdict Pending).
+///   - POST /api/shipments/{id}/depart and /arrive set departedAt and arrivedAt.
+///     The body is optional: { "at": "...Z" } for scenarios on past dates, default now.
+/// The POST endpoints need the X-Api-Key write key (WriteKeyFilter): 401 without it,
+/// 403 when the server has none configured.
+/// Input errors are 400 with a ValidationProblem keyed by field. A missing shipment is 404.
+/// A change that conflicts with the shipment's state or its truck is 409.
 /// </summary>
-
-public static class ShipmentEndpoints
+public static partial class ShipmentEndpoints
 {
+    /// <summary>How far in the future a depart or arrive time may be (clock skew).</summary>
+    private static readonly TimeSpan FutureSkew = TimeSpan.FromMinutes(5);
+
+    private static readonly string[] ContainerTypes = ["can", "bottle", "keg"];
+
     public static RouteGroupBuilder MapShipmentEndpoints(
         this RouteGroupBuilder api)
     {
@@ -44,6 +53,177 @@ public static class ShipmentEndpoints
         .WithName("GetShipmentById");
 
 
+        shipments.MapPost("/", async (
+            NewShipment body,
+            ShipmentRepository repo,
+            CancellationToken ct) =>
+        {
+            var errors = Validate(body);
+            if (errors.Count > 0)
+                return Results.ValidationProblem(errors);
+
+            var shipment = body with
+            {
+                ShipmentId = string.IsNullOrWhiteSpace(body.ShipmentId)
+                    ? NewShipmentId()
+                    : body.ShipmentId.Trim(),
+            };
+
+            var result = await repo.CreateAsync(shipment, ct);
+
+            return result switch
+            {
+                ShipmentChange.Done => Results.Created(
+                    $"/api/shipments/{shipment.ShipmentId}",
+                    await repo.GetByIdAsync(shipment.ShipmentId!, ct)),
+                ShipmentChange.DuplicateId => Conflict(
+                    $"Shipment {shipment.ShipmentId} already exists."),
+                ShipmentChange.UnknownProfile => FieldError(
+                    "profileId", $"Unknown product profile '{body.ProfileId}'."),
+                ShipmentChange.UnknownCarrier => FieldError(
+                    "carrierId", $"Unknown carrier '{body.CarrierId}'."),
+                ShipmentChange.UnknownTruck => FieldError(
+                    "truckId", $"Unknown truck '{body.TruckId}'."),
+                _ => throw new InvalidOperationException($"Unexpected result {result}."),
+            };
+        })
+        .WithName("CreateShipment")
+        .RequireWriteKey();
+
+
+        shipments.MapPost("/{id}/depart", async (
+            string id,
+            ShipmentTimeRequest? body,
+            ShipmentRepository repo,
+            CancellationToken ct) =>
+        {
+            if (TimeError("at", body?.At) is { } error)
+                return error;
+
+            var result = await repo.DepartAsync(id, ToUtc(body?.At), ct);
+
+            return result switch
+            {
+                ShipmentChange.Done => Results.Ok(await repo.GetByIdAsync(id, ct)),
+                ShipmentChange.NotFound => Results.NotFound(),
+                ShipmentChange.AlreadyDeparted => Conflict(
+                    $"Shipment {id} has already departed."),
+                ShipmentChange.TruckBusy => Conflict(
+                    $"Shipment {id}'s truck is carrying another shipment at that time. " +
+                    "A truck can carry one shipment at a time."),
+                _ => throw new InvalidOperationException($"Unexpected result {result}."),
+            };
+        })
+        .WithName("DepartShipment")
+        .RequireWriteKey();
+
+
+        shipments.MapPost("/{id}/arrive", async (
+            string id,
+            ShipmentTimeRequest? body,
+            ShipmentRepository repo,
+            CancellationToken ct) =>
+        {
+            if (TimeError("at", body?.At) is { } error)
+                return error;
+
+            var result = await repo.ArriveAsync(id, ToUtc(body?.At), ct);
+
+            return result switch
+            {
+                ShipmentChange.Done => Results.Ok(await repo.GetByIdAsync(id, ct)),
+                ShipmentChange.NotFound => Results.NotFound(),
+                ShipmentChange.NotDeparted => Conflict(
+                    $"Shipment {id} hasn't departed yet."),
+                ShipmentChange.AlreadyArrived => Conflict(
+                    $"Shipment {id} has already arrived."),
+                ShipmentChange.ArrivalBeforeDeparture => FieldError(
+                    "at", "The arrival time is before the departure time."),
+                _ => throw new InvalidOperationException($"Unexpected result {result}."),
+            };
+        })
+        .WithName("ArriveShipment")
+        .RequireWriteKey();
+
+
         return api;
     }
+
+    /// <summary>Field-level checks that don't need the database.</summary>
+    internal static Dictionary<string, string[]> Validate(NewShipment s)
+    {
+        var errors = new Dictionary<string, string[]>();
+
+        if (!string.IsNullOrWhiteSpace(s.ShipmentId) && !ShipmentIdPattern().IsMatch(s.ShipmentId.Trim()))
+            errors["shipmentId"] = ["Use 1 to 64 letters, digits, '.', '_', or '-'."];
+
+        Required(errors, "batchId", s.BatchId);
+        Required(errors, "beerName", s.BeerName);
+        Required(errors, "brewer", s.Brewer);
+        Required(errors, "profileId", s.ProfileId);
+        Required(errors, "carrierId", s.CarrierId);
+        Required(errors, "truckId", s.TruckId);
+
+        if (!ContainerTypes.Contains(s.ContainerType))
+            errors["containerType"] = ["Must be 'can', 'bottle', or 'keg'."];
+
+        Place(errors, "origin", s.Origin);
+        Place(errors, "destination", s.Destination);
+
+        return errors;
+    }
+
+    private static void Required(Dictionary<string, string[]> errors, string field, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            errors[field] = ["Required."];
+    }
+
+    private static void Place(Dictionary<string, string[]> errors, string field, NewPlace? place)
+    {
+        if (place is null)
+        {
+            errors[field] = ["Required."];
+            return;
+        }
+
+        Required(errors, $"{field}.name", place.Name);
+
+        if (place.Lat is < -90 or > 90)
+            errors[$"{field}.lat"] = ["Must be between -90 and 90."];
+        if (place.Lon is < -180 or > 180)
+            errors[$"{field}.lon"] = ["Must be between -180 and 180."];
+    }
+
+    /// <summary>
+    /// A depart or arrive time must name its time zone ("Z" or an offset), and can't be
+    /// more than a few minutes in the future.
+    /// </summary>
+    private static IResult? TimeError(string field, DateTime? at)
+    {
+        if (at is null)
+            return null;
+
+        if (at.Value.Kind == DateTimeKind.Unspecified)
+            return FieldError(field, "Include a time zone, for example 2026-11-30T14:00:00Z.");
+
+        if (at.Value.ToUniversalTime() > DateTime.UtcNow + FutureSkew)
+            return FieldError(field, "Can't be in the future.");
+
+        return null;
+    }
+
+    private static DateTime? ToUtc(DateTime? at) => at?.ToUniversalTime();
+
+    private static string NewShipmentId() =>
+        $"SHIP-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+
+    private static IResult FieldError(string field, string message) =>
+        Results.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });
+
+    private static IResult Conflict(string detail) =>
+        Results.Problem(detail, statusCode: StatusCodes.Status409Conflict);
+
+    [GeneratedRegex("^[A-Za-z0-9._-]{1,64}$")]
+    private static partial Regex ShipmentIdPattern();
 }

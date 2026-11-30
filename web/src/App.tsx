@@ -2,6 +2,7 @@ import { NavLink, Route, Routes } from 'react-router-dom'
 import Trucks from './pages/Trucks'
 import Shipments from './pages/Shipments'
 import ShipmentDetail from './pages/ShipmentDetail'
+import NewShipment from './pages/NewShipment'
 import { usingMocks } from './api/client'
 
 export default function App() {
@@ -23,6 +24,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Trucks />} />
           <Route path="/shipments" element={<Shipments />} />
+          <Route path="/shipments/new" element={<NewShipment />} />
           <Route path="/shipments/:id" element={<ShipmentDetail />} />
         </Routes>
       </main>

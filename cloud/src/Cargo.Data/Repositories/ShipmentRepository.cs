@@ -284,4 +284,193 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
         return rows > 0;
     }
 
+    /// <summary>
+    /// Inserts a scheduled shipment. The verdict starts as Pending (the column default).
+    /// Reports a duplicate id or an unknown profile, carrier, or truck instead of throwing.
+    /// </summary>
+    public async Task<ShipmentChange> CreateAsync(
+        NewShipment s,
+        CancellationToken ct)
+    {
+        const string sql = """
+            INSERT INTO shipments (
+                shipment_id, batch_id, beer_name, brewer, container_type,
+                packaging_material, profile_id, carrier_id, truck_id,
+                origin_name, origin_zip, origin_lat, origin_lon,
+                destination_name, destination_zip, destination_lat, destination_lon)
+            VALUES (
+                @ShipmentId, @BatchId, @BeerName, @Brewer, @ContainerType,
+                @PackagingMaterial, @ProfileId, @CarrierId, @TruckId,
+                @OriginName, @OriginZip, @OriginLat, @OriginLon,
+                @DestinationName, @DestinationZip, @DestinationLat, @DestinationLon);
+            """;
+
+        await using var conn = await db.OpenConnectionAsync(ct);
+
+        try
+        {
+            await conn.ExecuteAsync(new CommandDefinition(
+                sql,
+                new
+                {
+                    s.ShipmentId,
+                    s.BatchId,
+                    s.BeerName,
+                    s.Brewer,
+                    s.ContainerType,
+                    s.PackagingMaterial,
+                    s.ProfileId,
+                    s.CarrierId,
+                    s.TruckId,
+                    OriginName = s.Origin?.Name,
+                    OriginZip = s.Origin?.Zip,
+                    OriginLat = s.Origin?.Lat,
+                    OriginLon = s.Origin?.Lon,
+                    DestinationName = s.Destination?.Name,
+                    DestinationZip = s.Destination?.Zip,
+                    DestinationLat = s.Destination?.Lat,
+                    DestinationLon = s.Destination?.Lon,
+                },
+                cancellationToken: ct));
+        }
+        catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            return ShipmentChange.DuplicateId;
+        }
+        catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.ForeignKeyViolation)
+        {
+            return e.ConstraintName switch
+            {
+                "shipments_profile_id_fkey" => ShipmentChange.UnknownProfile,
+                "shipments_carrier_id_fkey" => ShipmentChange.UnknownCarrier,
+                "shipments_truck_id_fkey" => ShipmentChange.UnknownTruck,
+                _ => throw new InvalidOperationException(
+                    $"Unexpected foreign key violation on {e.ConstraintName}.", e),
+            };
+        }
+
+        return ShipmentChange.Done;
+    }
+
+    /// <summary>
+    /// Sets departed_at (default now). A truck can carry one shipment at a time, so a
+    /// departure that overlaps another shipment on the same truck is TruckBusy
+    /// (V003's exclusion constraint).
+    /// </summary>
+    public async Task<ShipmentChange> DepartAsync(
+        string shipmentId,
+        DateTime? at,
+        CancellationToken ct)
+    {
+        const string sql = """
+            UPDATE shipments
+            SET departed_at = COALESCE(@At::timestamptz, now()),
+                lifecycle_changed_at = now()
+            WHERE shipment_id = @ShipmentId
+              AND departed_at IS NULL;
+            """;
+
+        await using var conn = await db.OpenConnectionAsync(ct);
+
+        int rows;
+        try
+        {
+            rows = await conn.ExecuteAsync(new CommandDefinition(
+                sql, new { ShipmentId = shipmentId, At = at }, cancellationToken: ct));
+        }
+        catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.ExclusionViolation)
+        {
+            return ShipmentChange.TruckBusy;
+        }
+
+        if (rows > 0)
+            return ShipmentChange.Done;
+
+        var state = await ReadTimesAsync(conn, shipmentId, ct);
+        return state is null ? ShipmentChange.NotFound : ShipmentChange.AlreadyDeparted;
+    }
+
+    /// <summary>
+    /// Sets arrived_at (default now). The shipment must have departed, must not have
+    /// arrived yet, and can't arrive before it departed.
+    /// </summary>
+    public async Task<ShipmentChange> ArriveAsync(
+        string shipmentId,
+        DateTime? at,
+        CancellationToken ct)
+    {
+        const string sql = """
+            UPDATE shipments
+            SET arrived_at = COALESCE(@At::timestamptz, now()),
+                lifecycle_changed_at = now()
+            WHERE shipment_id = @ShipmentId
+              AND departed_at IS NOT NULL
+              AND arrived_at IS NULL
+              AND COALESCE(@At::timestamptz, now()) >= departed_at;
+            """;
+
+        await using var conn = await db.OpenConnectionAsync(ct);
+
+        int rows = await conn.ExecuteAsync(new CommandDefinition(
+            sql, new { ShipmentId = shipmentId, At = at }, cancellationToken: ct));
+
+        if (rows > 0)
+            return ShipmentChange.Done;
+
+        var state = await ReadTimesAsync(conn, shipmentId, ct);
+
+        if (state is null)
+            return ShipmentChange.NotFound;
+        if (state.DepartedAt is null)
+            return ShipmentChange.NotDeparted;
+        if (state.ArrivedAt is not null)
+            return ShipmentChange.AlreadyArrived;
+        return ShipmentChange.ArrivalBeforeDeparture;
+    }
+
+    /// <summary>
+    /// Shipments whose departure or arrival changed in [since, until), so the processor
+    /// re-evaluates them even when no new readings arrived. Seeded shipments are skipped.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> ListLifecycleChangedIdsAsync(
+        DateTimeOffset since,
+        DateTimeOffset until,
+        CancellationToken ct)
+    {
+        const string sql = """
+            SELECT shipment_id
+            FROM shipments
+            WHERE lifecycle_changed_at >= @Since
+              AND lifecycle_changed_at < @Until
+            ORDER BY shipment_id;
+            """;
+
+        await using var conn = await db.OpenConnectionAsync(ct);
+
+        var ids = await conn.QueryAsync<string>(new CommandDefinition(
+            sql, new { Since = since, Until = until }, cancellationToken: ct));
+
+        return ids.Where(id => !SeededShipments.Contains(id)).ToList();
+    }
+
+    private static async Task<ShipmentTimes?> ReadTimesAsync(
+        NpgsqlConnection conn,
+        string shipmentId,
+        CancellationToken ct)
+    {
+        return await conn.QuerySingleOrDefaultAsync<ShipmentTimes>(new CommandDefinition(
+            """
+            SELECT departed_at AS DepartedAt, arrived_at AS ArrivedAt
+            FROM shipments
+            WHERE shipment_id = @ShipmentId;
+            """,
+            new { ShipmentId = shipmentId },
+            cancellationToken: ct));
+    }
+
+    private sealed class ShipmentTimes
+    {
+        public DateTime? DepartedAt { get; set; }
+        public DateTime? ArrivedAt { get; set; }
+    }
 }

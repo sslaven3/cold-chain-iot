@@ -178,7 +178,7 @@ Everyone writes tests for their own component and a section of the report.
 
 None of these are committed. Several already have scaffolding in the repo; it stays, but nothing in the core depends on it.
 
-**First to pick up:** the shipment endpoints (`POST /api/shipments`, `/depart`, `/arrive`; see `contracts/api-draft.md`). Until they exist, shipments for scenarios and demos are loaded with SQL.
+**Done (2026-11-30):** the shipment endpoints (`POST /api/shipments`, `/depart`, `/arrive`; see `contracts/api-draft.md`). Shipments can now be created through the API; the seed and eval scripts still load theirs with SQL.
 
 **Device side and data**
 - **Real NOAA weather:** GHCN-D daily TMAX/TMIN from `s3://noaa-ghcn-pds` for 3–4 WV routes on real historical days, interpolated to hourly with a diurnal curve (`sim/scripts/fetch_noaa.py`, `sim/src/truck_sim/ambient/noaa.py`, `sim/data/noaa/`). Optional upgrade: NOAA ISD hourly observations.
@@ -190,7 +190,7 @@ None of these are committed. Several already have scaffolding in the repo; it st
 - **Ingest hardening:** persistent session (clean session off) and shared subscription `$share/ingest/...` for 1–2 workers; manual acknowledgement after the database commit; batching through a `Channel<T>` with multi-row `INSERT ... unnest` or COPY; duplicate and lateness counts in `ingest_stats`; invalid messages stored in `rejected_messages`; `NOTIFY readings_ingested` after commit.
 - **Processor features:** sequence-gap tracking (`coverage_gaps`: open → backfilled or lost), connectivity sessions from status/LWT, re-evaluation of dirty windows when late data arrives, live and labelled **retroactive** alerts, minimum-duration and degree-minute excursion rules.
 - **SENG564 audit workflow:** shipment verdicts (Not Flagged · Flagged · Incomplete / Unable to Verify · Flagged + Incomplete), reviewer outcomes (Concern Found / No Concern Found / Not Enough Information), append-only `audit_log` entries.
-- **API additions:** shipment create/depart/arrive (`POST`, first priority, above), `/timeline` and `/alerts` endpoints, review endpoints, CSV/PDF reports (QuestPDF, CsvHelper), SignalR live feed (`Cargo.Api/Hubs/LiveHub.cs`), API authentication for review actions.
+- **API additions:** `/timeline` and `/alerts` endpoints, review endpoints, CSV/PDF reports (QuestPDF, CsvHelper), SignalR live feed (`Cargo.Api/Hubs/LiveHub.cs`), API authentication for review actions.
 - **Ingest performance:** throughput and latency during a reconnect burst; batch-size tuning.
 - **More testing:** broader Testcontainers coverage of ingest, processor and API.
 
@@ -223,6 +223,7 @@ None of these are committed. Several already have scaffolding in the repo; it st
 - 2026-10-28: Check-ins after the proposal are a presentation, a demo, or both; the format for each week is not fixed.
 - 2026-11-16: No live final presentation on Dec 2. Nov 25 is the last live demo and presentation; the final documentation and a recorded demo and presentation video are due Dec 9.
 - 2026-11-17: Excursion detection runs in `Cargo.Processor`, which re-checks each shipment that received readings every 15 seconds (PR #10). Readings are selected by `received_at`, so backfilled readings are checked when they arrive.
+- 2026-11-30: The `POST` shipment endpoints (create, depart, arrive) were added. Migration V006 adds `shipments.lifecycle_changed_at` so the processor re-evaluates a shipment that departs or arrives without new readings.
 
 ## 13. Open decisions
 

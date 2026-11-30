@@ -4,7 +4,7 @@
 // `npm run dev:mock` (Vite mode "mock") answers from src/mocks/*.json instead of
 // Cargo.Api, so pages can be built before their endpoints exist.
 
-import type { Alert, Reading, ShipmentDetail, ShipmentSummary, Timeline, Truck } from './types'
+import type { Alert, NewShipment, Reading, ShipmentDetail, ShipmentSummary, Timeline, Truck } from './types'
 
 export type * from './types'
 
@@ -18,6 +18,52 @@ async function get<T>(path: string): Promise<T> {
   const res = await fetch(`/api${path}`)
   if (!res.ok) throw new Error(`${res.status} ${res.statusText} on ${path}`)
   return res.json() as Promise<T>
+}
+
+/**
+ * A failed write. `errors` holds an ASP.NET ValidationProblem's messages by field
+ * ("beerName", "origin.lat", "at"); `detail` holds a ProblemDetails message (409, 401).
+ */
+export class ApiError extends Error {
+  readonly status: number
+  readonly errors: Record<string, string[]>
+
+  constructor(status: number, message: string, errors: Record<string, string[]> = {}) {
+    super(message)
+    this.status = status
+    this.errors = errors
+  }
+}
+
+// The shipment POST endpoints need the API write key (X-Api-Key). The dashboard asks
+// for it once and keeps it in this browser only. Storage can be blocked, so both
+// helpers fall back quietly.
+const KEY_STORAGE = 'coldchain.apiWriteKey'
+
+export function savedWriteKey(): string {
+  try { return localStorage.getItem(KEY_STORAGE) ?? '' } catch { return '' }
+}
+
+export function saveWriteKey(key: string) {
+  try {
+    if (key) localStorage.setItem(KEY_STORAGE, key)
+    else localStorage.removeItem(KEY_STORAGE)
+  } catch { /* the key just isn't remembered */ }
+}
+
+async function post<T>(path: string, body: unknown): Promise<T> {
+  if (usingMocks) throw new ApiError(0, "Mock mode can't change shipments. Run against Cargo.Api.")
+  const res = await fetch(`/api${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Api-Key': savedWriteKey() },
+    body: JSON.stringify(body ?? {}),
+  })
+  if (res.ok) return res.json() as Promise<T>
+
+  let problem: { title?: string; detail?: string; errors?: Record<string, string[]> } = {}
+  try { problem = await res.json() } catch { /* not JSON */ }
+  const message = problem.detail ?? problem.title ?? `${res.status} ${res.statusText}`
+  throw new ApiError(res.status, message, problem.errors ?? {})
 }
 
 const q = (params: Record<string, string | number | boolean | undefined>) => {
@@ -68,4 +114,11 @@ export const api = {
   latestReading: async (truckId: string) => (await api.readings({ truckId, limit: 1 }))[0] ?? null,
   alerts: (p: { shipmentId?: string; unacknowledged?: boolean } = {}) =>
     get<Alert[]>(`/alerts${q(p)}`),
+  /** POST /api/shipments: a scheduled shipment, verdict Pending */
+  createShipment: (s: NewShipment) => post<ShipmentDetail>('/shipments', s),
+  /** `at` is ISO 8601 UTC; omitted means now */
+  depart: (shipmentId: string, at?: string) =>
+    post<ShipmentDetail>(`/shipments/${id(shipmentId)}/depart`, at ? { at } : {}),
+  arrive: (shipmentId: string, at?: string) =>
+    post<ShipmentDetail>(`/shipments/${id(shipmentId)}/arrive`, at ? { at } : {}),
 }
