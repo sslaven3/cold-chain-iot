@@ -185,3 +185,25 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   font: inherit; padding: 0.4rem 0.55rem; border: 1px solid var(--border); border-radius: 6px;
   background: var(--surface); color: var(--text);
 }
+
+/* alerts */
+.nav-count {
+  display: inline-block; min-width: 1.3rem; margin-left: 0.3rem; padding: 0 0.35rem;
+  border-radius: 999px; background: var(--bad-bg); color: var(--bad-fg);
+  font-size: 0.75rem; font-weight: 700; text-align: center;
+}
+.alert-list { list-style: none; margin: 0; padding: 0; }
+.alert {
+  display: grid; grid-template-columns: 11rem minmax(0, 1fr) auto; gap: 0.4rem 1rem;
+  align-items: start; padding: 0.7rem 0; border-bottom: 1px solid var(--border);
+}
+.alert:last-child { border-bottom: none; }
+.alert.acked .alert-body > div:first-child { color: var(--muted); }
+.alert-tags { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.alert-tags .chip { margin-left: 0; }
+.alert-ack { text-align: right; }
+.chip.sev-info { background: var(--neutral-bg); color: var(--neutral-fg); }
+@media (max-width: 640px) {
+  .alert { grid-template-columns: minmax(0, 1fr); }
+  .alert-ack { text-align: left; }
+}

@@ -51,6 +51,20 @@ export function saveWriteKey(key: string) {
   } catch { /* the key just isn't remembered */ }
 }
 
+// Who acknowledges alerts (audit_log's actor), remembered like the write key.
+const NAME_STORAGE = 'coldchain.reviewerName'
+
+export function savedName(): string {
+  try { return localStorage.getItem(NAME_STORAGE) ?? '' } catch { return '' }
+}
+
+export function saveName(name: string) {
+  try {
+    if (name) localStorage.setItem(NAME_STORAGE, name)
+    else localStorage.removeItem(NAME_STORAGE)
+  } catch { /* the name just isn't remembered */ }
+}
+
 async function post<T>(path: string, body: unknown): Promise<T> {
   if (usingMocks) throw new ApiError(0, "Mock mode can't change shipments. Run against Cargo.Api.")
   const res = await fetch(`/api${path}`, {
@@ -112,8 +126,12 @@ export const api = {
   shipmentReadings,
   /** the truck's newest reading, or null if it has never reported */
   latestReading: async (truckId: string) => (await api.readings({ truckId, limit: 1 }))[0] ?? null,
-  alerts: (p: { shipmentId?: string; unacknowledged?: boolean } = {}) =>
+  /** newest first; the API returns at most `limit` (default 100, max 500) */
+  alerts: (p: { shipmentId?: string; unacknowledged?: boolean; limit?: number } = {}) =>
     get<Alert[]>(`/alerts${q(p)}`),
+  /** marks an alert acknowledged by `by` and writes an audit entry */
+  acknowledgeAlert: (alertId: number, by: string) =>
+    post<Alert>(`/alerts/${alertId}/acknowledge`, { by }),
   /** POST /api/shipments: a scheduled shipment, verdict Pending */
   createShipment: (s: NewShipment) => post<ShipmentDetail>('/shipments', s),
   /** `at` is ISO 8601 UTC; omitted means now */
