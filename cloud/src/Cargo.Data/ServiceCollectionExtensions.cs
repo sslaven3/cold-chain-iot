@@ -27,6 +27,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ShipmentRepository>();
         services.AddSingleton<ExcursionRepository>();
         services.AddSingleton<AlertRepository>();
+        services.AddSingleton<CoverageGapRepository>();
         return services;
     }
 }

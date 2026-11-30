@@ -137,10 +137,44 @@ public sealed class ProcessorWorker(
             }
         }
 
+        await TrackCoverageAsync(scope.ServiceProvider, since, ct);
+
         logger.LogDebug(
             "Evaluation cycle complete. " +
             "{ShipmentCount} shipments evaluated.",
             shipmentIds.Count);
+    }
+
+    /// <summary>
+    /// Coverage gaps and offline alerts (CoverageGapRepository). A failure here is logged
+    /// and doesn't stop the cycle: the next cycle re-scans the last few minutes anyway.
+    /// </summary>
+    private async Task TrackCoverageAsync(
+        IServiceProvider services,
+        DateTimeOffset since,
+        CancellationToken ct)
+    {
+        var gaps = services.GetRequiredService<CoverageGapRepository>();
+        var now = DateTimeOffset.UtcNow;
+
+        try
+        {
+            int found = await gaps.DetectAsync(since, now, ct);
+            var (backfilled, lost) = await gaps.ResolveAsync(now, ct);
+            int offline = await gaps.RaiseOfflineAlertsAsync(since, now, ct);
+
+            if (found + backfilled + lost + offline > 0)
+            {
+                logger.LogInformation(
+                    "Coverage: {Found} new gaps, {Backfilled} backfilled, {Lost} lost, " +
+                    "{Offline} offline alerts.",
+                    found, backfilled, lost, offline);
+            }
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogError(ex, "Coverage-gap tracking failed. Will retry next cycle.");
+        }
     }
 
     private async Task EvaluateShipmentAsync(

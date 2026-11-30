@@ -40,11 +40,11 @@ and moved through their trip without SQL.
 | `GET /api/trucks` | `Truck[]` | exists | |
 | `GET /api/readings?shipmentId=&truckId=&from=&to=&limit=&order=&all=` | `Reading[]` | exists | Raw readings ordered by `eventTime`, newest first unless `order=asc`. `limit` is 1–1000 (default 100). `all=true` returns every reading with no limit; it needs a `shipmentId` and can't be combined with `limit`. `from`/`to` must be UTC, with `from` ≤ `to`. Invalid options return `400`. The dashboard's temperature chart is built from this. |
 | `GET /api/shipments` | `ShipmentSummary[]` | exists | Newest departure first, scheduled ones on top. Filtering is client-side (10–100 rows). |
-| `GET /api/shipments/{id}` | `ShipmentDetail` | exists | Summary plus `profile` and `excursions`. `coverageGaps` and `reviews` are `[]` until their stretch features exist. |
+| `GET /api/shipments/{id}` | `ShipmentDetail` | exists | Summary plus `profile`, `excursions`, and `coverageGaps` (see Derived fields). `reviews` is `[]` until its stretch feature exists. |
 | `POST /api/shipments` | `ShipmentDetail` (201) | exists | Body: `shipmentId` (optional, generated as `SHIP-XXXXXXXX` when missing; letters, digits, `.`, `_`, `-`), `batchId`, `beerName`, `brewer`, `containerType` (`can`, `bottle`, or `keg`), `packagingMaterial` (optional), `profileId`, `carrierId`, `truckId`, and `origin` and `destination` (`name` required; `zip`, `lat`, and `lon` optional). Starts `scheduled` with verdict `Pending`. `Location` is the new shipment's URL. A duplicate id is `409`; an unknown profile, carrier, or truck is `400`. |
 | `POST /api/shipments/{id}/depart` | `ShipmentDetail` | exists | Optional body `{ "at": "...Z" }`, default now. `at` must include a time zone and can't be more than 5 minutes in the future. `409` if the shipment already departed, or if its truck carries another shipment at that time (V003's one-shipment-per-truck constraint, SQLSTATE `23P01`). |
 | `POST /api/shipments/{id}/arrive` | `ShipmentDetail` | exists | Same optional body. `409` if the shipment hasn't departed or already arrived; `400` if `at` is before the departure. |
-| `GET /api/alerts?shipmentId=&unacknowledged=&limit=` | `Alert[]` | exists | Newest first. `limit` is 1–500 (default 100). The processor raises `excursion` alerts (critical for heat and freeze, `retroactive` when found only in buffered readings) and `verdict_changed` alerts (V007); `coverage_gap` and `offline` alerts come only from the dev seed so far. |
+| `GET /api/alerts?shipmentId=&unacknowledged=&limit=` | `Alert[]` | exists | Newest first. `limit` is 1–500 (default 100). The processor raises `excursion` alerts (critical for heat and freeze, `retroactive` when found only in buffered readings) and `verdict_changed` alerts (V007), `coverage_gap` alerts when a gap opens and when it's lost, and `offline` alerts from connectivity sessions (V008). |
 | `POST /api/alerts/{id}/acknowledge` | `Alert` | exists | Body `{ "by": "name" }` (1–64 characters). Sets `acknowledgedAt` and `acknowledgedBy` and writes an `audit_log` entry. `404` for an unknown alert, `409` if it was already acknowledged. |
 
 Stretch endpoints (not committed).
@@ -64,7 +64,12 @@ Temperatures in every response are °C. The dashboard converts them to °F for d
 - `excursionCount`: the number of excursions stored for the shipment, so the list can
   show it without fetching every shipment's detail.
 - `coverageGaps` on a shipment: the gaps on its truck whose `gapStartTime` falls inside
-  the shipment's window.
+  the shipment's window, oldest first. The processor records them (V008): a run of
+  sequence numbers missing from both readings and device events (they share the counter)
+  is `open` once it has lasted 60 s, then `backfilled` when every message arrives or
+  `lost` if any are still missing 10 minutes later. Holes whose next message arrived
+  over an hour before the processor saw them are skipped: before Nov 22, 2026 device
+  events weren't stored, so those holes are mostly door events, not lost readings.
 
 ## Timeline rules
 
