@@ -1,10 +1,9 @@
 namespace Cargo.Data.Excursions;
 
 /// <summary>
-/// TODO (Nov 18, Leo): the excursion rule as plain code with no database access, so it can
-/// be unit tested. It lives in Cargo.Data because Cargo.Ingest, Cargo.Processor, and
-/// Cargo.Tests can all reach it. Where it runs is still open (decision due Nov 11, doc
-/// section 13). Move it if you prefer.
+/// The excursion rule as plain code with no database access, so it's unit tested
+/// (ExcursionDetectorTests). Cargo.Processor runs it on each shipment's readings every
+/// cycle; it lives in Cargo.Data so the processor and the tests share it.
 ///
 /// Rule, from docs/architecture-and-plan.md section 5:
 ///   - Cargo temperature above the heat limit or below the freeze limit.
