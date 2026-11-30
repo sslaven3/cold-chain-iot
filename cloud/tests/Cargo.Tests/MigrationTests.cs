@@ -51,4 +51,58 @@ public class MigrationTests : IAsyncLifetime
         await using var again = new NpgsqlCommand(insert, conn);
         Assert.Equal(0, await again.ExecuteNonQueryAsync(ct));
     }
+    [Fact]
+    public async Task V007_backfills_processor_excursions_as_acknowledged_alerts()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var conn = new NpgsqlConnection(_db.GetConnectionString());
+        await conn.OpenAsync(ct);
+
+        async Task Run(string sql)
+        {
+            await using var cmd = new NpgsqlCommand(sql, conn);
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+
+        var dir = Path.Combine(AppContext.BaseDirectory, "db", "migrations");
+        var files = Directory.GetFiles(dir, "*.sql").Order(StringComparer.Ordinal).ToList();
+        var v007 = files.Single(f => Path.GetFileName(f).StartsWith("V007", StringComparison.Ordinal));
+
+        // The schema as it was before alerts, with one excursion the processor stored.
+        foreach (var file in files.TakeWhile(f => f != v007))
+            await Run(await File.ReadAllTextAsync(file, ct));
+
+        await Run("""
+            INSERT INTO shipments (shipment_id, batch_id, beer_name, brewer, container_type,
+                                   profile_id, carrier_id, truck_id, origin_name, destination_name)
+            SELECT 'EVAL-OLD', 'b', 'Evaluation run', 'heat soak', 'can', 'can-std',
+                   carrier_id, truck_id, 'Evaluation', 'Evaluation'
+            FROM trucks WHERE truck_id = 'TRK-07';
+            INSERT INTO excursions (shipment_id, truck_id, excursion_type, started_at, peak_value,
+                                    detected_at, detection, data_completeness_pct, source)
+            VALUES ('EVAL-OLD', 'TRK-07', 'heat', '2025-01-01T18:05:00Z', 35.6,
+                    '2026-11-25T01:20:00Z', 'retroactive', 99.9, 'processor');
+            """);
+
+        await Run(await File.ReadAllTextAsync(v007, ct));
+
+        await using var check = new NpgsqlCommand("""
+            SELECT a.severity, a.retroactive, a.message, a.acknowledged_by,
+                   a.raised_at = '2026-11-25T01:20:00Z'::timestamptz,
+                   (SELECT count(*) FROM audit_log l
+                    WHERE l.entity = 'alert' AND l.entity_id = a.id::text)
+            FROM alerts a
+            """, conn);
+        await using var reader = await check.ExecuteReaderAsync(ct);
+
+        Assert.True(await reader.ReadAsync(ct));
+        Assert.Equal("critical", reader.GetString(0));
+        Assert.True(reader.GetBoolean(1));
+        Assert.Equal("Heat excursion on EVAL-OLD: peak 35.6 °C (96.1 °F) (found after late data arrived)",
+            reader.GetString(2));
+        Assert.Equal("V007 backfill", reader.GetString(3));
+        Assert.True(reader.GetBoolean(4));
+        Assert.Equal(1L, reader.GetInt64(5));
+        Assert.False(await reader.ReadAsync(ct));
+    }
 }

@@ -23,6 +23,7 @@ var api = app.MapGroup("/api");
 api.MapTruckEndpoints();
 api.MapReadingEndpoints();
 api.MapShipmentEndpoints();
+api.MapAlertEndpoints();
 
 app.MapHub<LiveHub>("/hubs/live");
 

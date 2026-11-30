@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import {
   api, ApiError, saveWriteKey, savedWriteKey, usingMocks,
-  type Excursion, type ShipmentDetail as Detail, type Timeline,
+  type Alert, type Excursion, type ShipmentDetail as Detail, type Timeline,
 } from '../api/client'
+import AlertList from '../components/AlertList'
 import { FlagChips, VerdictBadge } from '../components/Badges'
 import TimelineChart from '../components/TimelineChart'
 import { between, deltaCToF, fmtDateTime, fmtTemp, statusLabel, tzLabel, shownFlags } from '../format'
@@ -145,6 +146,8 @@ export default function ShipmentDetail() {
         )}
       </div>
 
+      <ShipmentAlerts shipmentId={s.shipmentId} version={version} />
+
       <div className="card">
         <h2>No Data periods</h2>
         {timeline.from == null ? <p className="muted">Not departed yet.</p>
@@ -161,6 +164,32 @@ export default function ShipmentDetail() {
           )}
       </div>
     </section>
+  )
+}
+
+/** This shipment's alerts, reloaded whenever the shipment is. */
+function ShipmentAlerts({ shipmentId, version }: { shipmentId: string; version: number }) {
+  const [alerts, setAlerts] = useState<Alert[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    api.alerts({ shipmentId })
+      .then((list) => { if (!cancelled) { setAlerts(list); setError(null) } })
+      .catch((e: Error) => { if (!cancelled) setError(e.message) })
+    return () => { cancelled = true }
+  }, [shipmentId, version])
+
+  return (
+    <div className="card">
+      <h2>Alerts</h2>
+      {error && <p className="error">Couldn't load alerts: {error}</p>}
+      {!alerts && !error && <p className="muted">Loading…</p>}
+      {alerts && (
+        <AlertList alerts={alerts} showShipment={false}
+          onAcknowledged={(u) => setAlerts((l) => (l ?? []).map((a) => (a.id === u.id ? u : a)))} />
+      )}
+    </div>
   )
 }
 

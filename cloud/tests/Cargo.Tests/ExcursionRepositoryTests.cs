@@ -332,8 +332,27 @@ public sealed class ExcursionRepositoryTests(SeededDatabase db)
                 shipmentId, ct));
     }
 
+    private sealed class AlertRow
+    {
+        public long? ExcursionId { get; set; }
+        public string Severity { get; set; } = "";
+        public bool Retroactive { get; set; }
+        public string Message { get; set; } = "";
+    }
+
+    private async Task<List<AlertRow>> ExcursionAlertsAsync(string shipmentId) =>
+        (await db.Connection.QueryAsync<AlertRow>(
+            """
+            SELECT excursion_id AS ExcursionId, severity AS Severity,
+                   retroactive AS Retroactive, message AS Message
+            FROM alerts
+            WHERE shipment_id = @ShipmentId AND alert_type = 'excursion'
+            ORDER BY id;
+            """,
+            new { ShipmentId = shipmentId })).AsList();
+
     [Fact]
-    public async Task AlertReferencedExcursion_IsPreserved()
+    public async Task NewExcursion_RaisesOneCriticalAlert()
     {
         var ct = TestContext.Current.CancellationToken;
         var shipmentId = await CreateTestShipmentAsync();
@@ -344,56 +363,70 @@ public sealed class ExcursionRepositoryTests(SeededDatabase db)
         var repository = new ExcursionRepository(dataSource);
 
         await repository.ReconcileAsync(
-            shipmentId,
-            "TRK-01",
-            [CreateExcursion()],
-            100,
-            ct);
+            shipmentId, "TRK-01", [CreateExcursion(peak: 31.2)], 100, ct);
 
-        var original = Assert.Single(
-            await repository.ListByShipmentAsync(
-                shipmentId, ct));
-
-        await db.Connection.ExecuteAsync(
-            """
-        INSERT INTO alerts (
-            shipment_id,
-            truck_id,
-            excursion_id,
-            alert_type,
-            severity,
-            message
-        )
-        VALUES (
-            @ShipmentId,
-            'TRK-01',
-            @ExcursionId,
-            'excursion',
-            'critical',
-            'Test excursion alert'
-        );
-        """,
-            new
-            {
-                ShipmentId = shipmentId,
-                ExcursionId = original.Id
-            });
-
-        // The excursion is no longer detected,
-        // but an alert still references it.
+        // Re-running with the excursion extended updates it without a second alert.
         await repository.ReconcileAsync(
-            shipmentId,
-            "TRK-01",
-            [],
-            100,
-            ct);
+            shipmentId, "TRK-01",
+            [CreateExcursion(lastObservedSeconds: 60, peak: 33)], 100, ct);
 
-        var remaining = Assert.Single(
-            await repository.ListByShipmentAsync(
-                shipmentId, ct));
+        var excursion = Assert.Single(
+            await repository.ListByShipmentAsync(shipmentId, ct));
+        var alert = Assert.Single(await ExcursionAlertsAsync(shipmentId));
 
-        Assert.Equal(original.Id, remaining.Id);
-        Assert.Equal(original.DetectedAt, remaining.DetectedAt);
+        Assert.Equal(excursion.Id, alert.ExcursionId);
+        Assert.Equal("critical", alert.Severity);
+        Assert.False(alert.Retroactive);
+        Assert.Equal(
+            $"Heat excursion on {shipmentId}: peak 31.2 °C (88.2 °F)",
+            alert.Message);
+    }
+
+    [Fact]
+    public async Task BufferedExcursion_RaisesRetroactiveAlert()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var shipmentId = await CreateTestShipmentAsync();
+
+        await using var dataSource =
+            NpgsqlDataSource.Create(db.ConnectionString);
+
+        await new ExcursionRepository(dataSource).ReconcileAsync(
+            shipmentId, "TRK-01", [CreateExcursion(buffered: true)], 100, ct);
+
+        var alert = Assert.Single(await ExcursionAlertsAsync(shipmentId));
+
+        Assert.True(alert.Retroactive);
+        Assert.EndsWith("(found after late data arrived)", alert.Message);
+    }
+
+    [Fact]
+    public async Task ObsoleteExcursion_IsDeletedAndItsAlertKept()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var shipmentId = await CreateTestShipmentAsync();
+
+        await using var dataSource =
+            NpgsqlDataSource.Create(db.ConnectionString);
+
+        var repository = new ExcursionRepository(dataSource);
+
+        await repository.ReconcileAsync(
+            shipmentId, "TRK-01", [CreateExcursion()], 100, ct);
+
+        var raised = Assert.Single(await ExcursionAlertsAsync(shipmentId));
+        Assert.NotNull(raised.ExcursionId);
+
+        // The excursion is no longer detected: it's deleted, and its alert
+        // stays as history without the link.
+        await repository.ReconcileAsync(
+            shipmentId, "TRK-01", [], 100, ct);
+
+        Assert.Empty(await repository.ListByShipmentAsync(shipmentId, ct));
+
+        var kept = Assert.Single(await ExcursionAlertsAsync(shipmentId));
+        Assert.Null(kept.ExcursionId);
+        Assert.Equal(raised.Message, kept.Message);
     }
 
     private async Task<string> CreateTestShipmentAsync()

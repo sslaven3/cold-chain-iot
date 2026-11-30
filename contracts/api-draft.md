@@ -44,13 +44,14 @@ and moved through their trip without SQL.
 | `POST /api/shipments` | `ShipmentDetail` (201) | exists | Body: `shipmentId` (optional, generated as `SHIP-XXXXXXXX` when missing; letters, digits, `.`, `_`, `-`), `batchId`, `beerName`, `brewer`, `containerType` (`can`, `bottle`, or `keg`), `packagingMaterial` (optional), `profileId`, `carrierId`, `truckId`, and `origin` and `destination` (`name` required; `zip`, `lat`, and `lon` optional). Starts `scheduled` with verdict `Pending`. `Location` is the new shipment's URL. A duplicate id is `409`; an unknown profile, carrier, or truck is `400`. |
 | `POST /api/shipments/{id}/depart` | `ShipmentDetail` | exists | Optional body `{ "at": "...Z" }`, default now. `at` must include a time zone and can't be more than 5 minutes in the future. `409` if the shipment already departed, or if its truck carries another shipment at that time (V003's one-shipment-per-truck constraint, SQLSTATE `23P01`). |
 | `POST /api/shipments/{id}/arrive` | `ShipmentDetail` | exists | Same optional body. `409` if the shipment hasn't departed or already arrived; `400` if `at` is before the departure. |
+| `GET /api/alerts?shipmentId=&unacknowledged=&limit=` | `Alert[]` | exists | Newest first. `limit` is 1–500 (default 100). The processor raises `excursion` alerts (critical for heat and freeze, `retroactive` when found only in buffered readings) and `verdict_changed` alerts (V007); `coverage_gap` and `offline` alerts come only from the dev seed so far. |
+| `POST /api/alerts/{id}/acknowledge` | `Alert` | exists | Body `{ "by": "name" }` (1–64 characters). Sets `acknowledgedAt` and `acknowledgedBy` and writes an `audit_log` entry. `404` for an unknown alert, `409` if it was already acknowledged. |
 
 Stretch endpoints (not committed).
 
 | Method and path | Returns | Notes |
 |---|---|---|
 | `GET /api/shipments/{id}/timeline` | `Timeline` | 5-minute bands plus a 1-minute temperature series, computed on the server |
-| `GET /api/alerts?shipmentId=&unacknowledged=` | `Alert[]` | Newest first |
 
 Temperatures in every response are °C. The dashboard converts them to °F for display.
 
