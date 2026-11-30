@@ -7,6 +7,7 @@ import NewShipment from './pages/NewShipment'
 import Alerts from './pages/Alerts'
 import { api, usingMocks } from './api/client'
 import { ALERTS_CHANGED } from './components/AlertList'
+import { useLive, useLiveStatus } from './api/live'
 
 const ALERT_POLL_MS = 30_000
 
@@ -35,8 +36,29 @@ function useOpenAlertCount() {
   return count
 }
 
+const liveLabel = {
+  off: null,
+  connecting: { text: 'Connecting…', className: 'live-flag' },
+  live: { text: 'Live', className: 'live-flag on' },
+  reconnecting: { text: 'Reconnecting…', className: 'live-flag' },
+} as const
+
+/** Live (pushed updates) or reconnecting (pages fall back to polling meanwhile). */
+function LiveIndicator() {
+  const label = liveLabel[useLiveStatus()]
+  if (!label) return null
+  return (
+    <span className={label.className} title="Updates are pushed from the server as data arrives. Pages also refresh on their own.">
+      {label.text}
+    </span>
+  )
+}
+
 export default function App() {
   const openAlerts = useOpenAlertCount()
+  const alertsChanged = () => window.dispatchEvent(new Event(ALERTS_CHANGED))
+  useLive('alerts', alertsChanged)
+  useLive('resync', alertsChanged)
   return (
     <div className="app">
       <header className="topbar">
@@ -53,6 +75,7 @@ export default function App() {
             )}
           </NavLink>
         </nav>
+        {!usingMocks && <LiveIndicator />}
         {usingMocks && (
           <span className="mock-flag" title="npm run dev:mock: data comes from src/mocks, not Cargo.Api">
             Mock data

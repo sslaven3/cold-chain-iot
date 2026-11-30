@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, type ShipmentSummary, type Verdict } from '../api/client'
 import { FlagChips, ReviewBadge, VerdictBadge } from '../components/Badges'
+import { useLive } from '../api/live'
 import { fmtDateTime, statusLabel } from '../format'
 
 const VERDICTS: Verdict[] = [
@@ -26,6 +27,12 @@ export default function Shipments() {
   const [verdict, setVerdict] = useState<Verdict | ''>('')
   const [carrier, setCarrier] = useState('')
   const [review, setReview] = useState<ReviewFilter>('')
+  // Verdicts, trip times, reviews (shipments) and excursion counts (alerts) change live.
+  const [reloadKey, setReloadKey] = useState(0)
+  const reload = () => setReloadKey((k) => k + 1)
+  useLive('shipments', reload, 1000)
+  useLive('alerts', reload, 1000)
+  useLive('resync', reload)
 
   useEffect(() => {
     let cancelled = false
@@ -43,7 +50,7 @@ export default function Shipments() {
     }
     refresh()
     return () => { cancelled = true; clearTimeout(timer) }
-  }, [])
+  }, [reloadKey])
 
   const carriers = useMemo(
     () => [...new Map((shipments ?? []).map((s) => [s.carrierId, s.carrierName])).entries()]

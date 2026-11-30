@@ -243,3 +243,14 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .map-frame .leaflet-tile { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9); }
 }
 @media (max-width: 640px) { .map-frame { height: 320px; } }
+
+/* live connection indicator */
+.live-flag {
+  margin-left: auto; font-size: 0.75rem; font-weight: 600; padding: 0.15rem 0.55rem;
+  border-radius: 999px; background: var(--neutral-bg); color: var(--neutral-fg);
+}
+.live-flag.on { background: var(--ok-bg); color: var(--ok-fg); }
+.live-flag.on::before {
+  content: ''; display: inline-block; width: 0.45rem; height: 0.45rem; margin-right: 0.35rem;
+  border-radius: 50%; background: currentColor; vertical-align: 0.05rem;
+}
