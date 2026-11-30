@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.SignalR;
 namespace Cargo.Api.Hubs;
 
 /// <summary>
-/// Live feed for the dashboard (fleet positions, new alerts, verdict changes).
-/// TODO: push from the processor via IHubContext&lt;LiveHub&gt; or a Postgres LISTEN bridge.
+/// Live feed for the dashboard at /hubs/live. Clients only listen: LiveRelay pushes
+/// "readings", "alerts", and "shipments" events as the database changes (V009 triggers).
 /// </summary>
 public sealed class LiveHub : Hub;

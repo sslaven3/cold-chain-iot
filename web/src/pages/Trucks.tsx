@@ -4,6 +4,7 @@ import { api, type ShipmentSummary } from '../api/client'
 import { fmtDateTime, fmtTemp, tzLabel } from '../format'
 import { status, warmest, type Row } from '../truckStatus'
 import TruckMap from '../components/TruckMap'
+import { useLive } from '../api/live'
 
 const REFRESH_MS = 10_000
 
@@ -27,6 +28,13 @@ export default function Trucks() {
   const [rows, setRows] = useState<Row[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
+  // New readings arrive about every second across the fleet; reloading every truck's
+  // latest reading at most every 3 s keeps the page live without hammering the API.
+  const [reloadKey, setReloadKey] = useState(0)
+  const reload = () => setReloadKey((k) => k + 1)
+  useLive('readings', reload, 3000)
+  useLive('shipments', reload, 3000)
+  useLive('resync', reload)
 
   useEffect(() => {
     let cancelled = false
@@ -38,7 +46,7 @@ export default function Trucks() {
         .finally(() => { if (!cancelled) timer = setTimeout(refresh, REFRESH_MS) })
     refresh()
     return () => { cancelled = true; clearTimeout(timer) }
-  }, [])
+  }, [reloadKey])
 
   const withData = rows?.filter((r) => r.latest) ?? []
   const reporting = rows?.filter((r) => status(r.latest, now).label === 'Reporting').length ?? 0

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api, type Alert } from '../api/client'
+import { useLive } from '../api/live'
 import AlertList from '../components/AlertList'
 
 // New alerts arrive as the processor evaluates readings.
@@ -15,6 +16,11 @@ export default function Alerts() {
   const [error, setError] = useState<string | null>(null)
   const [show, setShow] = useState<Show>('open')
   const [type, setType] = useState<Alert['alertType'] | ''>('')
+  // Bumped by live events to reload right away instead of at the next poll.
+  const [reloadKey, setReloadKey] = useState(0)
+  const reload = () => setReloadKey((k) => k + 1)
+  useLive('alerts', reload, 500)
+  useLive('resync', reload)
 
   useEffect(() => {
     let cancelled = false
@@ -32,7 +38,7 @@ export default function Alerts() {
     }
     refresh()
     return () => { cancelled = true; clearTimeout(timer) }
-  }, [show])
+  }, [show, reloadKey])
 
   const rows = useMemo(
     () => (alerts ?? []).filter((a) => !type || a.alertType === type),

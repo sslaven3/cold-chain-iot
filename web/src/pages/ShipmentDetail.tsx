@@ -6,6 +6,7 @@ import {
 } from '../api/client'
 import AlertList from '../components/AlertList'
 import ReviewCard from '../components/ReviewCard'
+import { useLive } from '../api/live'
 import { FlagChips, ReviewBadge, VerdictBadge } from '../components/Badges'
 import TimelineChart from '../components/TimelineChart'
 import { between, deltaCToF, fmtDateTime, fmtTemp, statusLabel, tzLabel, shownFlags } from '../format'
@@ -36,6 +37,15 @@ export default function ShipmentDetail() {
   const [error, setError] = useState<string | null>(null)
   // Bumped after depart or arrive, to reload the shipment and its timeline.
   const [version, setVersion] = useState(0)
+  const reload = () => setVersion((v) => v + 1)
+  const shipment = data?.shipment
+  useLive('shipments', (e) => { if (e.shipmentIds.includes(id)) reload() }, 1000)
+  useLive('alerts', (e) => { if (e.alerts.some((a) => a.shipmentId === id)) reload() }, 1000)
+  // A reload fetches every reading of the trip, so new readings refresh it at most every 15 s.
+  useLive('readings', (e) => {
+    if (shipment?.status === 'in_transit' && e.truckIds.includes(shipment.truckId)) reload()
+  }, 15_000)
+  useLive('resync', reload)
 
   useEffect(() => {
     let cancelled = false
