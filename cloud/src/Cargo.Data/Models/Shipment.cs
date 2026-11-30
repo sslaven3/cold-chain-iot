@@ -3,9 +3,9 @@ using System.Numerics;
 namespace Cargo.Data.Models;
 
 /// <summary>
-/// TODO (Nov 18, Leo): add the fields from `ShipmentSummary` in web/src/api/types.ts.
-/// status is derived from departedAt and arrivedAt. carrierName and refrigerated are
-/// joined in (contracts/api-draft.md, "Derived fields").
+/// Shipments as the API returns them, matching `ShipmentSummary` and `ShipmentDetail` in
+/// web/src/api/types.ts. status is derived from departedAt and arrivedAt; carrierName and
+/// refrigerated are joined in (contracts/api-draft.md, "Derived fields").
 /// </summary>
 public sealed record Place(
     string Name,

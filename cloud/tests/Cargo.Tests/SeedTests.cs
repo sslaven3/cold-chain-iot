@@ -66,6 +66,16 @@ public class SeedTests(SeededDatabase db) : IClassFixture<SeededDatabase>
         Assert.True(await ScalarAsync<long>($"SELECT count(*) FROM {table}") > 0, table);
 
     [Fact]
+    public async Task Every_seed_shipment_is_marked_seeded()
+    {
+        // V010: the processor leaves seeded shipments alone, so all ten must carry the flag.
+        Assert.Equal(10L, await ScalarAsync<long>(
+            "SELECT count(*) FROM shipments WHERE seeded AND shipment_id LIKE 'SHIP-00%'"));
+        Assert.Equal(0L, await ScalarAsync<long>(
+            "SELECT count(*) FROM shipments WHERE shipment_id LIKE 'SHIP-00%' AND NOT seeded"));
+    }
+
+    [Fact]
     public async Task Applying_twice_is_a_no_op()
     {
         var before = await ScalarAsync<long>("SELECT count(*) FROM readings");

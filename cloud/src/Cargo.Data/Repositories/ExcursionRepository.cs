@@ -1,14 +1,15 @@
+using Cargo.Data.Excursions;
 using Dapper;
 using global::Cargo.Data.Models;
 using Npgsql;
-using Cargo.Data.Excursions;
 
 namespace Cargo.Data.Repositories;
 
 /// <summary>
-/// TODO (Nov 18, Leo): store detected excursions and list them by shipment. Late readings
-/// can extend an excursion, so decide how a re-run avoids storing it twice.
-/// detection and data_completeness_pct are NOT NULL (V001__schema_v1.sql).
+/// Stores the processor's excursions and lists them by shipment. ReconcileAsync matches a
+/// re-run's excursions to stored ones by type and overlapping time, so late readings
+/// extend an excursion instead of storing it twice. A new excursion raises its alert
+/// (V007). Seeded shipments (shipments.seeded, V010) are never changed.
 /// </summary>
 
 public sealed class ExcursionRepository(NpgsqlDataSource db)
@@ -71,48 +72,27 @@ public sealed class ExcursionRepository(NpgsqlDataSource db)
         Func<DetectedExcursion, double> completenessPct,
         CancellationToken ct)
     {
-        if (SeededShipments.Contains(shipmentId))
-            return;
-
         await using var conn =
             await db.OpenConnectionAsync(ct);
 
         await using var tx =
             await conn.BeginTransactionAsync(ct);
 
-        // Serialize evaluations for the same shipment.
-        await conn.ExecuteAsync(new CommandDefinition(
+        // Lock the shipment (serializes evaluations of it) and read whether it's seeded.
+        // Seeded shipments keep their hand-written excursions; a missing one has nothing
+        // to reconcile.
+        var seeded = await conn.ExecuteScalarAsync<bool?>(new CommandDefinition(
             """
-        SELECT shipment_id
-        FROM shipments
-        WHERE shipment_id = @ShipmentId
-        FOR UPDATE;
-        """,
+            SELECT seeded
+            FROM shipments
+            WHERE shipment_id = @ShipmentId
+            FOR UPDATE;
+            """,
             new { ShipmentId = shipmentId },
             transaction: tx,
             cancellationToken: ct));
 
-        // Protect seeded shipments from modification.
-        var isSeeded = await conn.ExecuteScalarAsync<bool>(
-            new CommandDefinition(
-                """
-            SELECT EXISTS (
-                SELECT 1
-                FROM readings
-                WHERE shipment_id = @ShipmentId
-                  AND boot_id LIKE 'seed%'
-            ) OR EXISTS (
-                SELECT 1
-                FROM excursions
-                WHERE shipment_id = @ShipmentId
-                  AND source = 'seed'
-            );
-            """,
-                new { ShipmentId = shipmentId },
-                transaction: tx,
-                cancellationToken: ct));
-
-        if (isSeeded)
+        if (seeded is not false)
         {
             await tx.CommitAsync(ct);
             return;
@@ -142,9 +122,6 @@ public sealed class ExcursionRepository(NpgsqlDataSource db)
 
         foreach (var excursion in detected)
         {
-            if (SeededShipments.Contains(shipmentId))
-                continue;
-
             ct.ThrowIfCancellationRequested();
 
             var match = existing

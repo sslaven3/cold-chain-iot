@@ -105,4 +105,55 @@ public class MigrationTests : IAsyncLifetime
         Assert.Equal(1L, reader.GetInt64(5));
         Assert.False(await reader.ReadAsync(ct));
     }
+    [Fact]
+    public async Task V010_marks_shipments_seeded_by_all_three_old_rules()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var conn = new NpgsqlConnection(_db.GetConnectionString());
+        await conn.OpenAsync(ct);
+
+        async Task Run(string sql)
+        {
+            await using var cmd = new NpgsqlCommand(sql, conn);
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+
+        var dir = Path.Combine(AppContext.BaseDirectory, "db", "migrations");
+        var files = Directory.GetFiles(dir, "*.sql").Order(StringComparer.Ordinal).ToList();
+        var v010 = files.Single(f => Path.GetFileName(f).StartsWith("V010", StringComparison.Ordinal));
+        foreach (var file in files.TakeWhile(f => f != v010))
+            await Run(await File.ReadAllTextAsync(file, ct));
+
+        // One shipment per old rule, plus one that's not seeded.
+        const string ship = """
+            INSERT INTO shipments (shipment_id, batch_id, beer_name, brewer, container_type,
+                                   profile_id, carrier_id, truck_id, origin_name, destination_name)
+            SELECT v.id, 'b', 'x', 'x', 'can', 'can-std', t.carrier_id, t.truck_id, 'A', 'B'
+            FROM trucks t, (VALUES ('SHIP-0009'), ('OLD-BOOT'), ('OLD-EXC'), ('API-SHIP')) v(id)
+            WHERE t.truck_id = 'TRK-01';
+            INSERT INTO readings (truck_id, boot_id, seq, event_time, sent_time, buffered,
+                                  shipment_id, cargo_temp_c, door_open)
+            VALUES ('TRK-01', 'seed0042', 1, '2026-01-01T00:00Z', '2026-01-01T00:00Z', false,
+                    'OLD-BOOT', '{4.0}', false);
+            INSERT INTO excursions (shipment_id, truck_id, excursion_type, started_at, peak_value,
+                                    detected_at, detection, data_completeness_pct, source)
+            VALUES ('OLD-EXC', 'TRK-01', 'heat', '2026-01-01T00:00Z', 31, now(), 'live', 100, 'seed');
+            """;
+        await Run(ship);
+        await Run(await File.ReadAllTextAsync(v010, ct));
+
+        await using var check = new NpgsqlCommand(
+            "SELECT shipment_id, seeded FROM shipments ORDER BY shipment_id", conn);
+        await using var reader = await check.ExecuteReaderAsync(ct);
+        var seeded = new Dictionary<string, bool>();
+        while (await reader.ReadAsync(ct))
+            seeded[reader.GetString(0)] = reader.GetBoolean(1);
+
+        Assert.Equal(
+            new Dictionary<string, bool>
+            {
+                ["API-SHIP"] = false, ["OLD-BOOT"] = true, ["OLD-EXC"] = true, ["SHIP-0009"] = true,
+            },
+            seeded);
+    }
 }

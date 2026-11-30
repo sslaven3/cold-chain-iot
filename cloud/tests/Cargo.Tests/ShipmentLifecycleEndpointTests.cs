@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Cargo.Data.Repositories;
+using Dapper;
 using Npgsql;
 
 namespace Cargo.Tests;
@@ -295,7 +296,13 @@ public sealed class ShipmentLifecycleEndpointTests(SeededDatabase db)
             .ListLifecycleChangedIdsAsync(since, DateTimeOffset.UtcNow.AddMinutes(1), ct);
 
         Assert.Contains("API-PROC-1", ids);
-        Assert.DoesNotContain(ids, SeededShipmentsContains);
+
+        // A seeded shipment whose trip changes is still left out.
+        await db.Connection.ExecuteAsync(
+            "UPDATE shipments SET lifecycle_changed_at = now() WHERE shipment_id = 'SHIP-0009';");
+        var withSeed = await new ShipmentRepository(dataSource)
+            .ListLifecycleChangedIdsAsync(since, DateTimeOffset.UtcNow.AddMinutes(1), ct);
+        Assert.DoesNotContain("SHIP-0009", withSeed);
     }
 
     [Fact]
@@ -417,9 +424,6 @@ public sealed class ShipmentLifecycleEndpointTests(SeededDatabase db)
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
-
-    private static bool SeededShipmentsContains(string id) =>
-        Cargo.Data.Excursions.SeededShipments.Contains(id);
 
     private static Dictionary<string, object?> Body(string? id, string truckId) => new()
     {

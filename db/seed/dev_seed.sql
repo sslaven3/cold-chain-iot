@@ -244,12 +244,13 @@ RETURNS void LANGUAGE sql AS $$
                            origin_name, origin_zip, origin_lat, origin_lon,
                            destination_name, destination_zip, destination_lat, destination_lon,
                            departed_at, arrived_at, verdict, flag_types, verdict_updated_at,
-                           review_outcome, created_at)
+                           review_outcome, created_at, seeded)
     SELECT p_id, p_batch, p_beer, p_brewer, p_container, p_packaging, p_profile, t.carrier_id,
            p_truck, p_origin, o.zip, o.lat, o.lon, p_dest, d.zip, d.lat, d.lon,
            p_departed, p_arrived, p_verdict, p_flags,
            CASE WHEN p_verdict <> 'Pending' THEN p_arrived END, p_review,
-           coalesce(p_departed, date_trunc('minute', now())) - interval '1 day'
+           coalesce(p_departed, date_trunc('minute', now())) - interval '1 day',
+           true   -- V010: the processor leaves seeded shipments alone
     FROM trucks t, dev_seed.city(p_origin) o, dev_seed.city(p_dest) d
     WHERE t.truck_id = p_truck
 $$;

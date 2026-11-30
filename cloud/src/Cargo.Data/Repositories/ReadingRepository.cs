@@ -256,10 +256,8 @@ public sealed class ReadingRepository(NpgsqlDataSource db)
           AND r.received_at < @Until
           AND r.shipment_id IS NOT NULL
           AND NOT EXISTS (
-              SELECT 1
-              FROM readings seeded
-              WHERE seeded.shipment_id = r.shipment_id
-                AND seeded.boot_id LIKE 'seed%'
+              SELECT 1 FROM shipments s
+              WHERE s.shipment_id = r.shipment_id AND s.seeded
           )
         ORDER BY r.shipment_id;
         """;
