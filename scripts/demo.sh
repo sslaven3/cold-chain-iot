@@ -142,6 +142,34 @@ countdown() {
   printf '\r%-60s\n' "$2 done."
 }
 pretty_json() { python3 -m json.tool 2>/dev/null || cat; }
+# One MQTT reading, one field per line, short enough for the compact narrator pane.
+reading_summary() {
+  python3 -c '
+import json, sys, textwrap
+m = json.load(sys.stdin)
+keep = ("truck_id", "boot_id", "seq", "event_time", "sent_time", "buffered",
+        "cargo_temp_c", "ambient_temp_c", "door_open", "gps", "buffer_depth")
+for k in keep:
+    if k in m:
+        print("  %-15s %s" % (k, json.dumps(m[k], separators=(",", ":"))))
+rest = [k for k in m if k not in keep]
+if rest:
+    print(textwrap.fill("(and " + ", ".join(rest) + ")", 76,
+                        initial_indent="  ", subsequent_indent="   "))
+' 2>/dev/null || echo "(no reading)"
+}
+# Readings from the API as a small table.
+readings_table() {
+  python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+rows = d if isinstance(d, list) else d.get("items", [])
+print("  %6s  %-20s  %-20s  %-8s  %s" % ("seq", "eventTime", "receivedAt", "buffered", "cargoTempC"))
+for r in rows:
+    print("  %6s  %-20s  %-20s  %-8s  %s" % (r["seq"], r["eventTime"][:19] + "Z",
+          r["receivedAt"][:19] + "Z", str(r["buffered"]).lower(), r["cargoTempC"]))
+' 2>/dev/null || echo "(API call failed)"
+}
 api() {
   printf '%s$ curl https://%s/api%s%s\n' "$DIM" "$DOMAIN" "$1" "$OFF"
   curl -sk --max-time 10 "https://$DOMAIN/api$1" | pretty_json | head -n "${2:-20}" || true
@@ -209,6 +237,9 @@ SELECT e.excursion_type AS excursion, e.detection,
        to_char(e.detected_at AT TIME ZONE :'tz', 'HH24:MI:SS') AS detected
 FROM excursions e JOIN shipments s USING (shipment_id)
 WHERE e.shipment_id = :'id';
+
+SELECT verdict, array_to_string(flag_types, ', ') AS flags
+FROM shipments WHERE shipment_id = :'id';
 SQL
 }
 
@@ -263,7 +294,7 @@ pane_narrate() {
   printf '%s$ mosquitto_sub -t wvicba/v1/trucks/+/telemetry -C 1%s\n' "$DIM" "$OFF"
   docker compose exec -T mosquitto mosquitto_sub -h localhost \
     -u "$MQTT_INGEST_USER" -P "$MQTT_INGEST_PASSWORD" \
-    -t 'wvicba/v1/trucks/+/telemetry' -C 1 -W 30 | pretty_json || true
+    -t 'wvicba/v1/trucks/+/telemetry' -C 1 -W 30 | reading_summary || true
   echo
   say "boot_id + seq identify the reading, so a resent copy can be recognized." \
       "event_time is when it was measured, not when it arrived."
@@ -317,7 +348,8 @@ FROM readings ORDER BY received_at DESC LIMIT 5;"
 
   step 6 "Nothing lost, nothing stored twice"
   sql "SELECT count(*) AS readings,
-       count(*) FILTER (WHERE received_at - event_time > make_interval(secs => :late)) AS arrived_late,
+       count(*) FILTER (WHERE received_at - event_time > make_interval(secs => :late))
+         AS arrived_late,
        count(*) - count(DISTINCT (truck_id, boot_id, seq)) AS duplicate_rows
 FROM readings WHERE received_at >= :'start';"
   say "arrived_late counts readings that reached the database more than ${LATE_S} s" \
@@ -332,7 +364,11 @@ FROM readings WHERE received_at >= :'start';"
 
   step 7 "The API and dashboard serve the stored data"
   # Readings measured during the outage: newest first, up to 30 s after it began.
-  api "/readings?truckId=$TRUCK&to=$(date -u -d "@$((OUTAGE_AT + 30))" +%Y-%m-%dT%H:%M:%SZ)&limit=2" 52
+  local path
+  path="/readings?truckId=$TRUCK&to=$(date -u -d "@$((OUTAGE_AT + 30))" +%Y-%m-%dT%H:%M:%SZ)&limit=2"
+  printf '%s$ curl https://%s/api%s%s\n' "$DIM" "$DOMAIN" "$path" "$OFF"
+  curl -sk --max-time 10 "https://$DOMAIN/api$path" | readings_table
+  echo
   say "Two readings $TRUCK measured during the outage. eventTime is when it measured" \
       "them and receivedAt is when they were stored, about a minute later, after" \
       "the signal came back. The dashboard's charts are built from this endpoint." \
@@ -344,11 +380,11 @@ FROM readings WHERE received_at >= :'start';"
 
     step 8 "Headline: a heat soak while TRK-07 is offline"
     say "The live fleet pauses, and a one-off fleet replays a hot afternoon at 60x" \
-        "(1 s = 1 simulated minute). Run clock: 0:10 TRK-07 parks in the sun," \
-        "1:10 its modem goes off, ~1:15 its cargo passes 29.4 °C (85 °F), 2:10 the" \
-        "modem comes back, 2:40 the run ends. Watch the cargo stall below the limit" \
-        "while it is offline, then the replay bring in the excursion." \
-        "(This run is dated 2025: the database pane counts it as heat_run_rows.)"
+        "(1 s = 1 sim minute). 0:10 TRK-07 parks in the sun, 1:10 its modem goes off," \
+        "~1:15 its cargo passes 29.4 °C (85 °F), 2:10 the modem is back, 2:40 the end." \
+        "Offline, the cargo stalls below the limit and the verdict says Incomplete" \
+        "(never Not Flagged); the replay brings in the excursion and it turns Flagged." \
+        "(The run is dated 2025: the database pane counts it as heat_run_rows.)"
     heat_run
     next "see how it was caught"
 
@@ -356,25 +392,28 @@ FROM readings WHERE received_at >= :'start';"
     # The API's excursion only (the whole shipment pushes this step's text off a
     # compact narrator pane), then the explanation, so it stays on screen.
     if [ -n "$HEAT_ID" ]; then
-      printf '%s$ curl https://%s/api/shipments/%s   (its excursion)%s\n' \
+      printf '%s$ curl https://%s/api/shipments/%s%s\n' \
         "$DIM" "$DOMAIN" "$HEAT_ID" "$OFF"
       curl -sk --max-time 10 "https://$DOMAIN/api/shipments/$HEAT_ID" | python3 -c '
 import json, sys
+s = json.load(sys.stdin)
+print("  %-20s %s (%s)" % ("verdict", s["verdict"], ", ".join(s["flagTypes"]) or "no flags"))
 keys = ("excursionType", "detection", "startedAt", "detectedAt", "peakValue", "dataCompletenessPct")
-for e in json.load(sys.stdin)["excursions"]:
+for e in s["excursions"]:
     for k in keys:
-        print(f"  {k:20} {e.get(k)}")
+        print("  %-20s %s" % (k, e.get(k)))
 ' 2>/dev/null || echo "(API call failed)"
       echo
     fi
     say "detection = retroactive: the processor found the excursion only in readings" \
         "the truck saved while offline and replayed. startedAt is when the cargo really" \
         "crossed the limit, inside the outage; detectedAt is when the data arrived."
+    say "The verdict is Flagged (heat). It read Incomplete / Unable to Verify while" \
+        "the data was missing: missing data is never reported as Not Flagged."
     if [ -n "$HEAT_ID" ]; then
       say "On the dashboard: https://$DOMAIN/shipments/$HEAT_ID" \
-          "The chart shows the climb through the limit and the excursion marked on it." \
-          "It is still ongoing at arrival, and the run is dated 2025, so 'Found' reads" \
-          "hundreds of days after it started."
+          "The chart marks the excursion. It is still ongoing at arrival, and the run" \
+          "is dated 2025, so 'Found' reads hundreds of days after it started."
     fi
   fi
   next "end the demo"

@@ -181,6 +181,25 @@ public sealed class ProcessorWorker(
                 e.EndedAt ?? shipmentEnd),
             ct);
 
+        var verdict = VerdictCalculator.Calculate(
+            detected,
+            samples,
+            Utc(shipment.DepartedAt),
+            Utc(shipment.ArrivedAt),
+            now);
+
+        bool verdictChanged = await shipmentRepo.UpdateVerdictAsync(
+            shipmentId, verdict.Verdict, verdict.FlagTypes, ct);
+
+        if (verdictChanged)
+        {
+            logger.LogInformation(
+                "Verdict for {ShipmentId} is now {Verdict} ({FlagTypes}).",
+                shipmentId,
+                verdict.Verdict,
+                string.Join(", ", verdict.FlagTypes));
+        }
+
         logger.LogInformation(
             "Evaluated {ShipmentId}: " +
             "{ReadingCount} readings, " +
