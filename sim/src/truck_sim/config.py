@@ -46,10 +46,25 @@ class SimConfig:
     def truck_id(n: int) -> str:
         return f"TRK-{n:02d}"
 
-    def tls_files(self, identity: str) -> tuple[str, str, str]:
-        """(ca, cert, key) paths for one MQTT identity in mqtt_tls_dir."""
+    def tls_files(self, identity: str) -> tuple[str | None, str, str]:
+        """(ca, cert, key) paths for one MQTT identity in mqtt_tls_dir.
+
+        ca is <dir>/ca.crt when it exists: a private CA, as on the VPS, where Mosquitto's
+        certificate comes from scripts/make-mqtt-certs.sh. Without it, ca is None and the
+        broker is checked against the system's trusted roots, which is what Azure Event
+        Grid's public certificate needs. The certificate and key are <identity>.crt/.key,
+        or their lower-case names: Azure Container Apps mounts secrets as files named
+        after the secret, and secret names must be lower case.
+        """
         d = Path(self.mqtt_tls_dir)
-        return str(d / "ca.crt"), str(d / f"{identity}.crt"), str(d / f"{identity}.key")
+
+        def find(name: str) -> str:
+            exact, lower = d / name, d / name.lower()
+            return str(lower if not exact.exists() and lower.exists() else exact)
+
+        ca = d / "ca.crt"
+        return (str(ca) if ca.exists() else None,
+                find(f"{identity}.crt"), find(f"{identity}.key"))
 
     @staticmethod
     def topic(truck_id: str, kind: str) -> str:
