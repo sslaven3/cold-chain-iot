@@ -95,7 +95,18 @@ public sealed class ProcessorWorker(
                 until,
                 ct);
 
-        var shipmentIds = updated.Union(retry).ToList();
+        // Departing or arriving changes the verdict window even when no new
+        // readings arrive (an arrived shipment must leave Pending).
+        var lifecycleChanged = await shipmentRepo
+            .ListLifecycleChangedIdsAsync(
+                since.AddMinutes(-1),
+                until,
+                ct);
+
+        var shipmentIds = updated
+            .Union(lifecycleChanged)
+            .Union(retry)
+            .ToList();
 
         foreach (var shipmentId in shipmentIds)
         {

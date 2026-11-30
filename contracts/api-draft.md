@@ -19,14 +19,17 @@ gets settled in that PR, and this page is deleted once every endpoint exists.
 - Absent values are `null`, not omitted. Empty lists are `[]`.
 - Enum values are the database values as they are (`"Incomplete / Unable to Verify"`,
   `"in_transit"`, `"retroactive"`), so nothing gets translated twice.
-- Errors: a non-2xx status. A missing shipment is `404`.
+- Errors: a non-2xx status. A missing shipment is `404`. Invalid input is `400` with an
+  ASP.NET `ValidationProblem` whose `errors` are keyed by field (`beerName`, `origin.lat`,
+  `at`). A change that conflicts with the shipment's state or its truck is `409`.
 - Shipment data comes from the V003 views (`shipment_readings`,
   `shipment_device_events`), never `readings.shipment_id` directly.
 
 ## Endpoints
 
-The committed API is **read-only** (decision 2026-10-28). Shipments for scenarios are
-loaded with SQL, not created through the API.
+The committed API was **read-only** (decision 2026-10-28). The three shipment `POST`
+endpoints, the first stretch item, were added on 2026-11-30, so shipments can be created
+and moved through their trip without SQL.
 
 | Method and path | Returns | Due | Notes |
 |---|---|---|---|
@@ -35,17 +38,16 @@ loaded with SQL, not created through the API.
 | `GET /api/readings?shipmentId=&truckId=&from=&to=&limit=&order=&all=` | `Reading[]` | exists | Raw readings ordered by `eventTime`, newest first unless `order=asc`. `limit` is 1–1000 (default 100). `all=true` returns every reading with no limit; it needs a `shipmentId` and can't be combined with `limit`. `from`/`to` must be UTC, with `from` ≤ `to`. Invalid options return `400`. The dashboard's temperature chart is built from this. |
 | `GET /api/shipments` | `ShipmentSummary[]` | exists | Newest departure first, scheduled ones on top. Filtering is client-side (10–100 rows). |
 | `GET /api/shipments/{id}` | `ShipmentDetail` | exists | Summary plus `profile` and `excursions`. `coverageGaps` and `reviews` are `[]` until their stretch features exist. |
+| `POST /api/shipments` | `ShipmentDetail` (201) | exists | Body: `shipmentId` (optional, generated as `SHIP-XXXXXXXX` when missing; letters, digits, `.`, `_`, `-`), `batchId`, `beerName`, `brewer`, `containerType` (`can`, `bottle`, or `keg`), `packagingMaterial` (optional), `profileId`, `carrierId`, `truckId`, and `origin` and `destination` (`name` required; `zip`, `lat`, and `lon` optional). Starts `scheduled` with verdict `Pending`. `Location` is the new shipment's URL. A duplicate id is `409`; an unknown profile, carrier, or truck is `400`. |
+| `POST /api/shipments/{id}/depart` | `ShipmentDetail` | exists | Optional body `{ "at": "...Z" }`, default now. `at` must include a time zone and can't be more than 5 minutes in the future. `409` if the shipment already departed, or if its truck carries another shipment at that time (V003's one-shipment-per-truck constraint, SQLSTATE `23P01`). |
+| `POST /api/shipments/{id}/arrive` | `ShipmentDetail` | exists | Same optional body. `409` if the shipment hasn't departed or already arrived; `400` if `at` is before the departure. |
 
-Stretch endpoints (not committed). The three shipment `POST` endpoints are the first to
-pick up; until then shipments are loaded with SQL.
+Stretch endpoints (not committed).
 
 | Method and path | Returns | Notes |
 |---|---|---|
 | `GET /api/shipments/{id}/timeline` | `Timeline` | 5-minute bands plus a 1-minute temperature series, computed on the server |
 | `GET /api/alerts?shipmentId=&unacknowledged=` | `Alert[]` | Newest first |
-| `POST /api/shipments` | `ShipmentDetail` (201) | Body: the summary's editable fields; `verdict` starts as `Pending` |
-| `POST /api/shipments/{id}/depart` | `ShipmentDetail` | Sets `departedAt`. `409` if the truck already has a shipment in progress (SQLSTATE `23P01` from V003's constraint). |
-| `POST /api/shipments/{id}/arrive` | `ShipmentDetail` | Sets `arrivedAt` |
 
 Temperatures in every response are °C. The dashboard converts them to °F for display.
 
