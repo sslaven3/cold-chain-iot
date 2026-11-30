@@ -129,7 +129,7 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
         string shipmentId,
         CancellationToken ct)
     {
-        const string sql = """
+        var sql = """
         SELECT
             s.shipment_id AS ShipmentId,
             s.batch_id AS BatchId,
@@ -191,7 +191,8 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
         FROM excursions
         WHERE shipment_id = @ShipmentId
         ORDER BY started_at;
-        """;
+
+        """ + CoverageGapRepository.ForShipmentSql;
 
         await using var conn = await db.OpenConnectionAsync(ct);
 
@@ -208,6 +209,7 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
 
         var profile = await results.ReadSingleAsync<ProductProfile>();
         var excursions = (await results.ReadAsync<Excursion>()).AsList();
+        var gaps = (await results.ReadAsync<CoverageGap>()).AsList();
 
         var summary = MapSummary(row);
 
@@ -233,7 +235,7 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
             excursions.Count,
             profile,
             excursions,
-            [],
+            gaps,
             []);
     }
 
