@@ -61,7 +61,10 @@ export default function Shipments() {
 
   return (
     <section>
-      <h1>Shipments</h1>
+      <div className="page-head">
+        <h1>Shipments</h1>
+        <Link to="/shipments/new" className="button primary">New shipment</Link>
+      </div>
 
       {error && (
         <p className="error">

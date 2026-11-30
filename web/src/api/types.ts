@@ -55,6 +55,21 @@ export interface ShipmentSummary {
   excursionCount: number
 }
 
+/** POST /api/shipments body. shipmentId is generated (SHIP-XXXXXXXX) when omitted. */
+export interface NewShipment {
+  shipmentId?: string
+  batchId: string
+  beerName: string
+  brewer: string
+  containerType: ContainerType
+  packagingMaterial?: string
+  profileId: string
+  carrierId: string
+  truckId: string
+  origin: Place
+  destination: Place
+}
+
 export interface ProductProfile {
   profileId: string
   name: string

@@ -152,3 +152,36 @@ ul.plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; 
 .swatch { width: 14px; height: 10px; border-radius: 2px; display: inline-block; }
 .line-swatch { width: 18px; height: 0; display: inline-block; border-top: 2.5px solid var(--accent); }
 .line-swatch.ambient { border-top: 1.5px dashed var(--muted); }
+
+/* buttons */
+.button, button.primary, button.secondary {
+  display: inline-block; font: inherit; font-weight: 600; padding: 0.45rem 0.9rem;
+  border-radius: 6px; border: 1px solid var(--border); cursor: pointer; text-decoration: none;
+  background: var(--surface); color: var(--text);
+}
+.button.primary, button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+.page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
+
+/* new shipment form */
+.new-shipment { max-width: 44rem; }
+.form fieldset { border: none; padding: 0; margin: 0 0 1.25rem; display: grid; gap: 0.75rem; }
+.form legend { font-weight: 600; margin-bottom: 0.5rem; padding: 0; }
+.field { display: grid; gap: 0.25rem; }
+.field-label { font-size: 0.85rem; font-weight: 600; }
+.field input, .field select {
+  font: inherit; padding: 0.45rem 0.55rem; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface); color: var(--text); width: 100%; min-width: 0;
+}
+.field.invalid input, .field.invalid select { border-color: var(--excursion); }
+.field-error { color: var(--bad-fg); font-size: 0.85rem; }
+.check { display: inline-flex; align-items: center; gap: 0.45rem; }
+.warn-text { color: var(--warn-fg); }
+.form-actions { display: flex; align-items: center; gap: 1rem; }
+
+/* shipment lifecycle actions */
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0 1rem; }
+.actions input {
+  font: inherit; padding: 0.4rem 0.55rem; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface); color: var(--text);
+}
