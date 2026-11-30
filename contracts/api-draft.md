@@ -54,6 +54,20 @@ Stretch endpoints (not committed).
 |---|---|---|
 | `GET /api/shipments/{id}/timeline` | `Timeline` | 5-minute bands plus a 1-minute temperature series, computed on the server |
 
+## Live updates
+
+`/hubs/live` is a SignalR hub (`LiveHub`). Clients only listen. Cargo.Api's `LiveRelay`
+LISTENs for Postgres NOTIFYs from V009's triggers and sends batches about every 0.5 s:
+
+| Event | Payload | When |
+|---|---|---|
+| `readings` | `{ truckIds: string[] }` | Readings were stored for these trucks |
+| `alerts` | `{ alerts: [{ alertId, shipmentId, truckId, action }] }` | An alert was raised or acknowledged (`action` is `raised` or `acknowledged`) |
+| `shipments` | `{ shipmentIds: string[] }` | A shipment was created, or its verdict, flags, trip times, or review changed |
+
+Events say what changed, not the new data: the dashboard re-fetches through the REST
+endpoints above. It keeps polling as a fallback, so a missed event only delays a refresh.
+
 Temperatures in every response are °C. The dashboard converts them to °F for display.
 
 ## Derived fields
