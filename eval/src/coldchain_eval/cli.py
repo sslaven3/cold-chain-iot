@@ -1,7 +1,7 @@
 """coldchain-eval CLI. Run it from the repository root on the host with the Compose stack.
 
-    coldchain-eval plan                       # print the run matrix
-    coldchain-eval run [--dry-run] [--speed 30] [--only N]
+    coldchain-eval plan [--case heat|freeze]  # print the run matrix
+    coldchain-eval run [--case heat|freeze] [--dry-run] [--speed 30] [--only N]
                                               # execute the matrix and score every run
     coldchain-eval demo [--speed 60] [--mode B] [--outage 60] [--offset 5]
                                               # one run for the live demo (scripts/demo.sh)
@@ -15,14 +15,20 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from .modes import NUM_TRUCKS, SEEDS, Mode, RunSpec, matrix
+from .modes import NUM_TRUCKS, SEEDS, Case, Mode, RunSpec, matrix
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="coldchain-eval")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("plan")
+    case_help = ("heat: the 24-run matrix (long heat soaks). freeze: the A/B pair with a "
+                 "short freeze that starts and ends inside a 60 min outage")
+    plan = sub.add_parser("plan")
+    plan.add_argument("--case", choices=[c.value for c in Case], default=Case.HEAT.value,
+                      help=case_help)
     run = sub.add_parser("run")
+    run.add_argument("--case", choices=[c.value for c in Case], default=Case.HEAT.value,
+                     help=case_help)
     run.add_argument("--dry-run", action="store_true",
                      help="write the scenarios and print the plan; touch nothing else")
     run.add_argument("--speed", type=float, default=30.0,
@@ -46,14 +52,15 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.cmd == "plan":
-        runs = matrix()
+        runs = matrix(case=Case(args.case))
         for r in runs:
-            print(f"mode={r.mode} outage={r.outage_min}m offset={r.failure_offset_min}m "
-                  f"trucks={r.num_trucks} seed={r.seed}")
+            print(f"case={r.case} mode={r.mode} outage={r.outage_min}m "
+                  f"offset={r.failure_offset_min}m trucks={r.num_trucks} seed={r.seed}")
         print(f"{len(runs)} runs")
     elif args.cmd == "run":
         from .runner import run_batch
-        specs = matrix()[: args.only] if args.only else matrix()
+        specs = matrix(case=Case(args.case))
+        specs = specs[: args.only] if args.only else specs
         run_batch(specs, args.speed, args.dry_run)
     elif args.cmd == "demo":
         from .runner import run_batch
