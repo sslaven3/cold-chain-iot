@@ -91,33 +91,6 @@ const q = (params: Record<string, string | number | boolean | undefined>) => {
 
 const id = encodeURIComponent
 
-// /api/readings returns at most 1000 rows per call, newest first.
-const PAGE = 1000
-const readingKey = (r: Reading) => `${r.truckId}/${r.bootId}/${r.seq}`
-
-/**
- * Every reading for a shipment, oldest first. Pages backwards with `to` (inclusive, so
- * the boundary row repeats and is dropped) until a short page comes back.
- */
-async function shipmentReadings(shipmentId: string): Promise<Reading[]> {
-  const seen = new Map<string, Reading>()
-  let to: string | undefined
-  for (let page = 0; page < 100; page++) {
-    const batch = await api.readings({ shipmentId, to, limit: PAGE })
-    let added = 0
-    for (const r of batch) {
-      if (!seen.has(readingKey(r))) {
-        seen.set(readingKey(r), r)
-        added++
-      }
-    }
-    if (batch.length < PAGE || added === 0) break
-    to = batch.reduce((oldest, r) => (Date.parse(r.eventTime) < Date.parse(oldest) ? r.eventTime : oldest),
-      batch[0].eventTime)
-  }
-  return [...seen.values()].sort((a, b) => Date.parse(a.eventTime) - Date.parse(b.eventTime))
-}
-
 export const api = {
   trucks: () => get<Truck[]>('/trucks'),
   shipments: () => get<ShipmentSummary[]>('/shipments'),
@@ -125,7 +98,6 @@ export const api = {
   timeline: (shipmentId: string) => get<Timeline>(`/shipments/${id(shipmentId)}/timeline`),
   readings: (p: { shipmentId?: string; truckId?: string; from?: string; to?: string; limit?: number }) =>
     get<Reading[]>(`/readings${q(p)}`),
-  shipmentReadings,
   /** the truck's newest reading, or null if it has never reported */
   latestReading: async (truckId: string) => (await api.readings({ truckId, limit: 1 }))[0] ?? null,
   /** newest first; the API returns at most `limit` (default 100, max 500) */

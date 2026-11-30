@@ -10,17 +10,15 @@ import { useLive } from '../api/live'
 import { FlagChips, ReviewBadge, VerdictBadge } from '../components/Badges'
 import TimelineChart from '../components/TimelineChart'
 import { between, deltaCToF, fmtDateTime, fmtTemp, statusLabel, tzLabel, shownFlags } from '../format'
-import { buildTimeline, noDataPeriods } from '../timeline'
+import { noDataPeriods } from '../timeline'
 
 // While a shipment is in transit, new readings keep arriving.
 const REFRESH_MS = 30_000
 
 async function load(id: string): Promise<{ shipment: Detail; timeline: Timeline }> {
-  const shipment = await api.shipment(id)
-  // Mock mode has a ready-made timeline per shipment (it has few mock readings).
-  const timeline = usingMocks
-    ? await api.timeline(id)
-    : buildTimeline(shipment, await api.shipmentReadings(id))
+  // The server builds the timeline (bands and a 1-minute series), so the page no longer
+  // downloads every reading of the trip. Mock mode answers from src/mocks/timeline-*.json.
+  const [shipment, timeline] = await Promise.all([api.shipment(id), api.timeline(id)])
   return { shipment, timeline }
 }
 
@@ -41,10 +39,11 @@ export default function ShipmentDetail() {
   const shipment = data?.shipment
   useLive('shipments', (e) => { if (e.shipmentIds.includes(id)) reload() }, 1000)
   useLive('alerts', (e) => { if (e.alerts.some((a) => a.shipmentId === id)) reload() }, 1000)
-  // A reload fetches every reading of the trip, so new readings refresh it at most every 15 s.
+  // A reload is the shipment plus its server-built timeline, so new readings can refresh
+  // it every few seconds.
   useLive('readings', (e) => {
     if (shipment?.status === 'in_transit' && e.truckIds.includes(shipment.truckId)) reload()
-  }, 15_000)
+  }, 5_000)
   useLive('resync', reload)
 
   useEffect(() => {

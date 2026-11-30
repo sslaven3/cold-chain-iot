@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Cargo.Data.Models;
 using Cargo.Data.Repositories;
+using Cargo.Data.Timelines;
 
 namespace Cargo.Api.Endpoints;
 
@@ -8,6 +9,8 @@ namespace Cargo.Api.Endpoints;
 /// Shipment endpoints. See contracts/api-draft.md.
 ///   - GET /api/shipments returns ShipmentSummary[]: newest departure first, scheduled on top.
 ///   - GET /api/shipments/{id} returns ShipmentDetail, or 404.
+///   - GET /api/shipments/{id}/timeline returns its 5-minute bands and 1-minute series,
+///     computed on the server (TimelineBuilder), or 404.
 ///   - POST /api/shipments creates a scheduled shipment (201, verdict Pending). Optional
 ///     departedAt and arrivedAt record a trip that already happened in one step.
 ///   - POST /api/shipments/{id}/depart and /arrive set departedAt and arrivedAt.
@@ -60,6 +63,30 @@ public static partial class ShipmentEndpoints
                 : Results.Ok(shipment);
         })
         .WithName("GetShipmentById");
+
+
+        shipments.MapGet("/{id}/timeline", async (
+            string id,
+            ShipmentRepository shipmentRepo,
+            ReadingRepository readingRepo,
+            CancellationToken ct) =>
+        {
+            var shipment = await shipmentRepo.GetByIdAsync(id, ct);
+            if (shipment is null)
+                return Results.NotFound();
+
+            // A scheduled shipment has no window, so there's nothing to read.
+            var readings = shipment.DepartedAt is null
+                ? []
+                : await readingRepo.ListByShipmentAsync(
+                    id, truckId: null, from: shipment.DepartedAt, to: shipment.ArrivedAt,
+                    limit: 0, ct, ascending: true, all: true);
+
+            return Results.Ok(TimelineBuilder.Build(
+                shipment.ShipmentId, shipment.DepartedAt, shipment.ArrivedAt,
+                shipment.Excursions, readings, DateTime.UtcNow));
+        })
+        .WithName("GetShipmentTimeline");
 
 
         shipments.MapPost("/", async (

@@ -45,14 +45,9 @@ and moved through their trip without SQL.
 | `POST /api/shipments/{id}/depart` | `ShipmentDetail` | exists | Optional body `{ "at": "...Z" }`, default now. `at` must include a time zone and can't be more than 5 minutes in the future. `409` if the shipment already departed, or if its truck carries another shipment at that time (V003's one-shipment-per-truck constraint, SQLSTATE `23P01`). |
 | `POST /api/shipments/{id}/arrive` | `ShipmentDetail` | exists | Same optional body. `409` if the shipment hasn't departed or already arrived; `400` if `at` is before the departure. |
 | `POST /api/shipments/{id}/reviews` | `ShipmentDetail` (201) | exists | Body `{ "outcome": "Concern Found" \| "No Concern Found" \| "Not Enough Information", "reviewer": "...", "notes": "..." }` (reviewer 1–64 characters, notes optional, up to 2000). Only an arrived shipment can be reviewed (`409` otherwise). Reviews are append-only: a later review adds to the history, and its outcome becomes `reviewOutcome`. Each review writes an `audit_log` entry (actor = reviewer, entity `review`). |
+| `GET /api/shipments/{id}/timeline` | `Timeline` | exists | 5-minute bands and a 1-minute temperature series, built on the server by `TimelineBuilder` with the rules below. About 17 times smaller than the trip's raw readings (42 KB vs. 729 KB for SHIP-0005). A scheduled shipment's is empty; an unknown shipment is `404`. |
 | `GET /api/alerts?shipmentId=&unacknowledged=&limit=` | `Alert[]` | exists | Newest first. `limit` is 1–500 (default 100). The processor raises `excursion` alerts (critical for heat and freeze, `retroactive` when found only in buffered readings) and `verdict_changed` alerts (V007), `coverage_gap` alerts when a gap opens and when it's lost, and `offline` alerts from connectivity sessions (V008). |
 | `POST /api/alerts/{id}/acknowledge` | `Alert` | exists | Body `{ "by": "name" }` (1–64 characters). Sets `acknowledgedAt` and `acknowledgedBy` and writes an `audit_log` entry. `404` for an unknown alert, `409` if it was already acknowledged. |
-
-Stretch endpoints (not committed).
-
-| Method and path | Returns | Notes |
-|---|---|---|
-| `GET /api/shipments/{id}/timeline` | `Timeline` | 5-minute bands plus a 1-minute temperature series, computed on the server |
 
 ## Live updates
 
@@ -88,8 +83,10 @@ Temperatures in every response are °C. The dashboard converts them to °F for d
 
 ## Timeline rules
 
-In the committed scope the dashboard applies these rules itself, from `/api/readings`
-and the shipment's `excursions`; the `/timeline` endpoint is stretch.
+`GET /api/shipments/{id}/timeline` applies these rules on the server
+(`Cargo.Data/Timelines/TimelineBuilder.cs`). Until 2026-11-30 the dashboard applied them
+in the browser from `/api/readings`; on every seeded trip the two give identical bands and
+series (average ambient differs by under 0.000002 °C, from float-to-double conversion).
 
 `from` is `departedAt`; `to` is `arrivedAt`, or now while in transit. Both are null
 (and the lists empty) for a scheduled shipment.
