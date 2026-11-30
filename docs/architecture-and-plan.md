@@ -189,13 +189,13 @@ None of these are committed. Several already have scaffolding in the repo; it st
 **Cloud side**
 - **Ingest hardening:** persistent session (clean session off) and shared subscription `$share/ingest/...` for 1–2 workers; manual acknowledgement after the database commit; batching through a `Channel<T>` with multi-row `INSERT ... unnest` or COPY; duplicate and lateness counts in `ingest_stats`; invalid messages stored in `rejected_messages`; `NOTIFY readings_ingested` after commit.
 - **Processor features:** sequence-gap tracking (`coverage_gaps`: open → backfilled or lost; **done 2026-11-30**), connectivity sessions from status/LWT, re-evaluation of dirty windows when late data arrives, live and labelled **retroactive** alerts (**done 2026-11-30**: excursions, verdict changes, coverage gaps, and offline), minimum-duration and degree-minute excursion rules.
-- **SENG564 audit workflow:** shipment verdicts (Not Flagged · Flagged · Incomplete / Unable to Verify · Flagged + Incomplete), reviewer outcomes (Concern Found / No Concern Found / Not Enough Information), append-only `audit_log` entries.
-- **API additions:** `/timeline` endpoint (`/alerts` done 2026-11-30), review endpoints, CSV/PDF reports (QuestPDF, CsvHelper), SignalR live feed (`Cargo.Api/Hubs/LiveHub.cs`), API authentication for review actions.
+- **SENG564 audit workflow:** shipment verdicts (Not Flagged · Flagged · Incomplete / Unable to Verify · Flagged + Incomplete), reviewer outcomes (Concern Found / No Concern Found / Not Enough Information), append-only `audit_log` entries. **Done 2026-11-30:** verdicts (#22) and reviewer outcomes with `audit_log` entries (review endpoint, review card, and a Needs review filter).
+- **API additions:** `/timeline` endpoint (`/alerts` and review endpoints done 2026-11-30), CSV/PDF reports (QuestPDF, CsvHelper), SignalR live feed (`Cargo.Api/Hubs/LiveHub.cs`), API authentication for review actions.
 - **Ingest performance:** throughput and latency during a reconnect burst; batch-size tuning.
 - **More testing:** broader Testcontainers coverage of ingest, processor and API.
 
 **Dashboard**
-- Fleet map (Leaflet + OSM tiles), incident replay, alert feed (done 2026-11-30), review flow, report export, live updates over SignalR.
+- Fleet map (Leaflet + OSM tiles), incident replay, alert feed and review flow (done 2026-11-30), report export, live updates over SignalR.
 
 **Evaluation**
 - **Mode B2:** buffered with live-first replay.
@@ -226,6 +226,7 @@ None of these are committed. Several already have scaffolding in the repo; it st
 - 2026-11-30: The `POST` shipment endpoints (create, depart, arrive) were added. Migration V006 adds `shipments.lifecycle_changed_at` so the processor re-evaluates a shipment that departs or arrives without new readings.
 - 2026-11-30: The processor raises alerts (V007): one per new excursion, critical for heat and freeze and marked retroactive when found only in buffered readings, plus a `verdict_changed` alert whenever a shipment's verdict or flags change. An excursion that later stops being detected is deleted and its alert kept, unlinked, as history (this replaces the earlier rule that an alert keeps its excursion). The dashboard has an Alerts page and acknowledge, which writes `audit_log`.
 - 2026-11-30: The processor tracks coverage gaps (V008). Readings and device events share a seq counter per boot, so a gap is a seq missing from both. A hole is recorded once it has lasted 60 s (brief reordering between the two ingest workers never counts), then backfilled when all its messages arrive or lost after 10 minutes. Holes found more than an hour after the fact are skipped: before 2026-11-22 device events weren't stored, so on the VPS 1,463 of 1,488 historical holes are single seqs, mostly door events rather than lost readings. Tracking covers data from the deploy onward. Offline alerts come from recent offline connectivity sessions.
+- 2026-11-30: Reviews: `POST /api/shipments/{id}/reviews` records a reviewer's outcome on an arrived shipment, behind the write key. `reviews` stays append-only, so a re-review adds a row and the latest outcome is copied to `shipments.review_outcome`, with an `audit_log` entry in the same statement. The dashboard's Needs review filter lists arrived shipments that are flagged or incomplete and have no review.
 
 ## 13. Open decisions
 

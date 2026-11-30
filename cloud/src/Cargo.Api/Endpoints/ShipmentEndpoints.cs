@@ -11,6 +11,8 @@ namespace Cargo.Api.Endpoints;
 ///   - POST /api/shipments creates a scheduled shipment (201, verdict Pending).
 ///   - POST /api/shipments/{id}/depart and /arrive set departedAt and arrivedAt.
 ///     The body is optional: { "at": "...Z" } for scenarios on past dates, default now.
+///   - POST /api/shipments/{id}/reviews records a reviewer's outcome on an arrived shipment
+///     (201). Reviews are append-only; the latest outcome is the shipment's reviewOutcome.
 /// The POST endpoints need the X-Api-Key write key (WriteKeyFilter): 401 without it,
 /// 403 when the server has none configured.
 /// Input errors are 400 with a ValidationProblem keyed by field. A missing shipment is 404.
@@ -22,6 +24,12 @@ public static partial class ShipmentEndpoints
     private static readonly TimeSpan FutureSkew = TimeSpan.FromMinutes(5);
 
     private static readonly string[] ContainerTypes = ["can", "bottle", "keg"];
+
+    private static readonly string[] ReviewOutcomeValues =
+        [ReviewOutcomes.ConcernFound, ReviewOutcomes.NoConcernFound, ReviewOutcomes.NotEnoughInformation];
+
+    private const int MaxReviewerLength = 64;
+    private const int MaxNotesLength = 2000;
 
     public static RouteGroupBuilder MapShipmentEndpoints(
         this RouteGroupBuilder api)
@@ -143,6 +151,41 @@ public static partial class ShipmentEndpoints
             };
         })
         .WithName("ArriveShipment")
+        .RequireWriteKey();
+
+
+        shipments.MapPost("/{id}/reviews", async (
+            string id,
+            NewReview body,
+            ShipmentRepository repo,
+            CancellationToken ct) =>
+        {
+            var reviewer = body.Reviewer?.Trim() ?? "";
+            var notes = string.IsNullOrWhiteSpace(body.Notes) ? null : body.Notes.Trim();
+            var errors = new Dictionary<string, string[]>();
+
+            if (!ReviewOutcomeValues.Contains(body.Outcome))
+                errors["outcome"] = [$"Must be one of: {string.Join(", ", ReviewOutcomeValues)}."];
+            if (reviewer.Length is 0 or > MaxReviewerLength)
+                errors["reviewer"] = [$"Who reviewed it: 1 to {MaxReviewerLength} characters."];
+            if (notes is { Length: > MaxNotesLength })
+                errors["notes"] = [$"At most {MaxNotesLength} characters."];
+            if (errors.Count > 0)
+                return Results.ValidationProblem(errors);
+
+            var result = await repo.AddReviewAsync(id, body.Outcome!, reviewer, notes, ct);
+
+            return result switch
+            {
+                ReviewResult.Done => Results.Created(
+                    $"/api/shipments/{id}", await repo.GetByIdAsync(id, ct)),
+                ReviewResult.NotFound => Results.NotFound(),
+                ReviewResult.NotArrived => Conflict(
+                    $"Shipment {id} hasn't arrived yet. Review it once its trip is over."),
+                _ => throw new InvalidOperationException($"Unexpected result {result}."),
+            };
+        })
+        .WithName("ReviewShipment")
         .RequireWriteKey();
 
 

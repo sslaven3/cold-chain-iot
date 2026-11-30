@@ -207,3 +207,21 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .alert { grid-template-columns: minmax(0, 1fr); }
   .alert-ack { text-align: left; }
 }
+
+/* reviews */
+.review-history { margin-bottom: 1rem; }
+.review-history li.superseded { opacity: 0.7; }
+.review-notes { margin: 0.35rem 0 0; white-space: pre-wrap; }
+.outcomes { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+.outcome {
+  display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.6rem 0.7rem; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+}
+.outcome.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.outcome span { display: grid; gap: 0.15rem; }
+.outcome input { margin-top: 0.2rem; }
+.field textarea {
+  font: inherit; padding: 0.45rem 0.55rem; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface); color: var(--text); width: 100%; resize: vertical;
+}
+.review-who { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
