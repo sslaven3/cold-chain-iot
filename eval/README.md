@@ -84,6 +84,9 @@ a pull does that):
 cd /opt/cold-chain/app
 set -a; . ./.env; set +a
 export EVAL_DATABASE_URL="postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@127.0.0.1:5432/$POSTGRES_DB"
+# Each run's shipment is created through the API (POST /api/shipments, /depart, /arrive),
+# so the harness needs the API's address and write key (API_WRITE_KEY in .env).
+export EVAL_API_URL="https://$DOMAIN/api" EVAL_API_KEY="$API_WRITE_KEY"
 alias coldchain-eval='PYTHONPATH=eval/src eval/.venv/bin/python -m coldchain_eval.cli'
 coldchain-eval run --dry-run      # writes the scenarios, prints the plan
 coldchain-eval run --only 2       # one A/B pair (about 12 minutes)
