@@ -326,8 +326,10 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
     }
 
     /// <summary>
-    /// Inserts a scheduled shipment. The verdict starts as Pending (the column default).
-    /// Reports a duplicate id or an unknown profile, carrier, or truck instead of throwing.
+    /// Inserts a shipment: scheduled, or with departed_at (and arrived_at) for a trip that
+    /// already happened. The verdict starts as Pending (the column default). Reports a
+    /// duplicate id, an unknown profile, carrier, or truck, or a trip that overlaps another
+    /// on the same truck (TruckBusy) instead of throwing.
     /// </summary>
     public async Task<ShipmentChange> CreateAsync(
         NewShipment s,
@@ -338,12 +340,15 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
                 shipment_id, batch_id, beer_name, brewer, container_type,
                 packaging_material, profile_id, carrier_id, truck_id,
                 origin_name, origin_zip, origin_lat, origin_lon,
-                destination_name, destination_zip, destination_lat, destination_lon)
+                destination_name, destination_zip, destination_lat, destination_lon,
+                departed_at, arrived_at, lifecycle_changed_at)
             VALUES (
                 @ShipmentId, @BatchId, @BeerName, @Brewer, @ContainerType,
                 @PackagingMaterial, @ProfileId, @CarrierId, @TruckId,
                 @OriginName, @OriginZip, @OriginLat, @OriginLon,
-                @DestinationName, @DestinationZip, @DestinationLat, @DestinationLon);
+                @DestinationName, @DestinationZip, @DestinationLat, @DestinationLon,
+                @DepartedAt::timestamptz, @ArrivedAt::timestamptz,
+                CASE WHEN @DepartedAt::timestamptz IS NOT NULL THEN now() END);
             """;
 
         await using var conn = await db.OpenConnectionAsync(ct);
@@ -371,12 +376,18 @@ public sealed class ShipmentRepository(NpgsqlDataSource db)
                     DestinationZip = s.Destination?.Zip,
                     DestinationLat = s.Destination?.Lat,
                     DestinationLon = s.Destination?.Lon,
+                    DepartedAt = s.DepartedAt?.ToUniversalTime(),
+                    ArrivedAt = s.ArrivedAt?.ToUniversalTime(),
                 },
                 cancellationToken: ct));
         }
         catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation)
         {
             return ShipmentChange.DuplicateId;
+        }
+        catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.ExclusionViolation)
+        {
+            return ShipmentChange.TruckBusy;
         }
         catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.ForeignKeyViolation)
         {

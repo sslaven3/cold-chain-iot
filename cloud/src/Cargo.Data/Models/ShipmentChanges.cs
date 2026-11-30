@@ -2,8 +2,11 @@ namespace Cargo.Data.Models;
 
 /// <summary>
 /// The editable fields of a shipment, for POST /api/shipments. The verdict starts as
-/// Pending, and departedAt and arrivedAt are set by /depart and /arrive.
-/// ShipmentId is optional; one is generated when it's missing.
+/// Pending. ShipmentId is optional; one is generated when it's missing.
+/// DepartedAt and ArrivedAt are optional, to record a trip that already happened (scenario
+/// replays on past dates): set together, the trip is never open-ended, so it can't overlap
+/// the truck's later trips the way a past departure without an arrival would. For a live
+/// trip, leave them out and use /depart and /arrive.
 /// </summary>
 public sealed record NewShipment(
     string? ShipmentId,
@@ -16,7 +19,9 @@ public sealed record NewShipment(
     string? CarrierId,
     string? TruckId,
     NewPlace? Origin,
-    NewPlace? Destination);
+    NewPlace? Destination,
+    DateTime? DepartedAt = null,
+    DateTime? ArrivedAt = null);
 
 public sealed record NewPlace(
     string? Name,
