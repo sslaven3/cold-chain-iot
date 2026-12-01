@@ -1,6 +1,8 @@
 # Cloud side (C# / .NET 10 LTS)
 
-Owner: **Leo**. Everything between the MQTT broker and the browser.
+Owner: **Leo** (the committed scope). The stretch features listed below came later,
+mostly from Sean.
+Everything between the MQTT broker and the browser.
 
 Committed scope (Leo is writing this by hand to learn, so it is deliberately small):
 
@@ -13,8 +15,20 @@ Committed scope (Leo is writing this by hand to learn, so it is deliberately sma
 - **Testing:** a handful of focused unit and integration tests for ingestion, persistence
   and excursion detection.
 
-Everything else that was planned here (gaps, verdicts, alerts, SignalR, reports, ingest
-hardening) is a stretch goal; see `docs/architecture-and-plan.md` §11.
+Everything else that was planned here was moved to stretch goals (`docs/architecture-and-plan.md`
+§11). Most of it was added Nov 21 – 30, 2026:
+
+- **Ingest:** device events and online/offline sessions; certificate logins; reconnecting
+  after a broker or database outage.
+- **Processor:** shipment verdicts; sequence-gap tracking (`coverage_gaps`); alerts for
+  excursions, verdict changes, gaps, and trucks going offline.
+- **API:** shipment create, depart, and arrive; reviews; alerts and acknowledgment; the
+  server-side timeline (`Cargo.Data/Timelines/TimelineBuilder.cs`); every `POST` behind
+  the write key (`Endpoints/WriteKeyFilter.cs`, setting `Api:WriteKey`).
+- **Live updates:** `Hubs/LiveRelay.cs` LISTENs for V009's Postgres NOTIFYs and pushes
+  batched events to the dashboard through `/hubs/live` (SignalR).
+
+Still stretch: reports, ingest batching, `ingest_stats`, and `rejected_messages`.
 
 ```
 cloud/
@@ -24,10 +38,10 @@ cloud/
 ├── global.json                # pins the .NET 10 SDK (any 10.0.x feature band)
 ├── Dockerfile                 # one image per service: --build-arg PROJECT=Cargo.Api
 ├── src/
-│   ├── Cargo.Data/            # shared models (telemetry contract, verdicts) + Dapper repos
+│   ├── Cargo.Data/            # shared models, Dapper repos, excursion and verdict rules, timeline builder
 │   ├── Cargo.Ingest/          # Worker: MQTTnet subscriber -> validate -> idempotent INSERTs
-│   ├── Cargo.Processor/       # Worker: basic excursion detection (gaps, verdicts, alerts: stretch)
-│   └── Cargo.Api/             # ASP.NET Core read-only REST, Swagger at /swagger (Hubs/: stretch)
+│   ├── Cargo.Processor/       # Worker: excursions, verdicts, coverage gaps, alerts (every 15 s)
+│   └── Cargo.Api/             # ASP.NET Core REST (writes need X-Api-Key), Swagger, SignalR hub /hubs/live
 └── tests/
     └── Cargo.Tests/           # xUnit v3; focused unit tests + a few Testcontainers integration tests
 ```
@@ -46,7 +60,17 @@ dotnet test cloud/Cargo.sln                                     # + Testcontaine
 
 The `appsettings.json` connection strings point at `localhost` with placeholder
 passwords; override them with user secrets or environment variables
-(`ConnectionStrings__Postgres`, `Mqtt__Password`). Compose sets these from `.env`.
+(`ConnectionStrings__Postgres`, `Mqtt__Password`, `Api__WriteKey`). Compose sets these from
+`.env`. Without `Api__WriteKey` the API's `POST`s return 403.
+
+Without a local .NET SDK, run the tests in the SDK image instead,
+with Docker's socket mounted for Testcontainers:
+
+```bash
+docker run --rm -v "$PWD:/src" -w /src -v /var/run/docker.sock:/var/run/docker.sock \
+  -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal \
+  mcr.microsoft.com/dotnet/sdk:10.0 dotnet test cloud/Cargo.sln
+```
 
 Ingest's MQTT login: with `Mqtt__CertFile` and `Mqtt__KeyFile` set (PEM files from
 `scripts/make-mqtt-certs.sh`), it connects over TLS with that client certificate and sends
@@ -69,4 +93,6 @@ dotnet run --project cloud/src/Cargo.Ingest
   SQL `CHECK` constraints.
 - Temperatures are °C everywhere in the cloud side; the dashboard converts to °F.
 - API routes live under `/api`. Commit a snapshot of `/swagger/v1/swagger.json` to
-  `contracts/openapi/openapi.json` when endpoints change.
+  `contracts/openapi/openapi.json` when endpoints change, and update
+  `contracts/api-draft.md`.
+- Every `POST` endpoint gets `.RequireWriteKey()`; `GET`s stay open.

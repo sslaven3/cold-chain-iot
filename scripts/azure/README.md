@@ -14,7 +14,10 @@ services.
 | `migrate` service | `migrate` Container Apps job (migrations and the dev seed) |
 | truck-sim, cargo-ingest, cargo-processor, cargo-api, web | One Container App each |
 
-Everything is in one resource group, `coldchain-azure`, in East US.
+Everything is in one resource group, `coldchain-azure`. The registry, pull identity, and
+logs are in East US (`LOCATION`); the database, Event Grid namespace, and Container Apps
+are in Central US (`REGION`), because this account can't create PostgreSQL Flexible
+Server in East US.
 
 ## Use
 
@@ -23,7 +26,7 @@ Needs the Azure CLI (`az login` first), Docker Desktop (running), `openssl`, and
 ```sh
 sh scripts/azure/up.sh        # create everything (15-20 min the first time); prints the dashboard URL
 sh scripts/azure/stop.sh      # after every session: apps to 0, database stopped, Event Grid deleted
-sh scripts/azure/start.sh     # before a session or demo (about 5 min)
+sh scripts/azure/start.sh     # before a session or demo (about 7 min)
 sh scripts/azure/teardown.sh  # end of the course: delete the resource group (asks to confirm)
 ```
 

@@ -108,7 +108,7 @@ services:
       # A plain subscription, not the code's $share default: Mosquitto 2.0 doesn't
       # restore $share subscriptions after a broker restart, so readings published
       # then were dropped instead of queued (lost 2026-11-20). One ingest replica
-      # here; the 2-replica Azure setup keeps $share (Event Grid has no such gap).
+      # here; Azure (also one replica) keeps $share, since Event Grid has no such gap.
       Mqtt__SharedSubscription: wvicba/v1/trucks/+/#
     volumes:
       - ./infra/mosquitto/certs/ingest:/run/mqtt-certs:ro,Z

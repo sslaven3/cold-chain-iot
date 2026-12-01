@@ -1,13 +1,13 @@
 # VPS Setup Runbook: Rocky Linux 9 on IONOS
 
 SENG650 Cold-Chain Shipment Monitor · single VPS (8 vCPU / 16 GB) · Docker Compose
-Team: Sean (admin), Leo · Last updated 2026-10-20
+Team: Sean (admin), Leo · Last updated 2026-11-30
 
 This runbook takes a fresh IONOS Rocky Linux 9 server to a state where the team can log in with passwords and run the project with Docker Compose. Run the steps in order. Commands in `code blocks` are typed into the server's terminal; lines starting with `#` are comments.
 
 > **Conventions**
 > - `<SERVER_IP>` = the public IP shown in the IONOS Cloud Panel.
-> - Admin accounts: `sean`, `leo`. Service account: `coldchain`. Project folder: `/opt/cold-chain`.
+> - Admin accounts: `sean`, `leo`. Service account: `coldchain`. Project folder: `/opt/cold-chain` (the service account's home); the repository is checked out in `/opt/cold-chain/app`.
 > - Run every command after Step 2 as your own user with `sudo`, not as root.
 
 ---
@@ -280,11 +280,13 @@ systemctl list-timers | grep dnf-automatic
 
 ## Step 10: Project secrets
 
-Passwords for Postgres, Mosquitto, Grafana and so on live in `/opt/cold-chain/.env`, **never in git**. The repo contains only `.env.example` with placeholder values.
+The repository is cloned into `/opt/cold-chain/app` by the `coldchain` user, which holds the repo's read-only GitHub deploy key, so every `git` command there runs as that user (`sudo -u coldchain git pull`).
+
+Passwords for Postgres, Mosquitto, Grafana and so on live in `/opt/cold-chain/app/.env`, **never in git**. The repo contains only `.env.example` with placeholder values.
 
 ```bash
-cd /opt/cold-chain
-# (after the repo is cloned) copy the example and fill in real values
+cd /opt/cold-chain/app
+# copy the example and fill in real values
 cp .env.example .env
 chmod 640 .env          # readable by the coldchain group only
 ```
@@ -294,6 +296,8 @@ Generate strong random values with:
 ```bash
 openssl rand -base64 24
 ```
+
+`API_WRITE_KEY` is the key for the API's `POST` endpoints (new shipments, depart and arrive, reviews, acknowledging alerts), sent as `X-Api-Key`. Generate it with `openssl rand -hex 24`. The dashboard asks for it once per browser, and the eval harness and `scripts/demo.sh` read it from `.env`. Left empty, writes are off (403).
 
 `SEED_DEV_DATA=true` in `.env` loads the demo shipments (SHIP-0001 to SHIP-0010) when the
 stack starts. Without it the dashboard's shipment list is empty. The seed checks before
@@ -347,6 +351,17 @@ To roll the trucks back to passwords without a code change, set `MQTT_PORT: "188
 - [ ] `timedatectl` → UTC, clock synchronized
 - [ ] `/opt/cold-chain` owned by `coldchain:coldchain`, mode `drwxrwsr-x`
 - [ ] `infra/mosquitto/passwd` and `infra/mosquitto/certs/` exist (Step 10a), and `git status` doesn't list them
+- [ ] `.env` has `API_WRITE_KEY` set, and `https://<DOMAIN>/api/health` answers
+
+### Deploying an update
+
+After a PR is merged, from `/opt/cold-chain/app`:
+
+```bash
+sudo -u coldchain git pull
+docker compose up -d --build   # rebuilds what changed; the migrate service applies new migrations
+docker compose ps
+```
 
 ---
 
@@ -357,7 +372,7 @@ To roll the trucks back to passwords without a code change, set `MQTT_PORT: "188
 3. The first time, type `yes` to trust the server.
 4. Enter the password Sean gave you. **Nothing appears while you type passwords.** That's normal.
 5. On first login you'll be asked for the current password again, then a new password twice (at least 14 characters).
-6. Go to the project: `cd /opt/cold-chain`.
+6. Go to the project: `cd /opt/cold-chain/app`.
 
 **Mac/Linux:** same command in Terminal. **GUI option:** [PuTTY](https://www.putty.org/) or VS Code's *Remote - SSH* extension, which also allows editing files on the server.
 
@@ -365,7 +380,7 @@ To roll the trucks back to passwords without a code change, set `MQTT_PORT: "188
 
 | Command | What it does |
 |---|---|
-| `cd /opt/cold-chain` | Go to the project |
+| `cd /opt/cold-chain/app` | Go to the project |
 | `docker compose ps` | List running services |
 | `docker compose logs -f cargo-ingest` | Follow one service's logs (Ctrl+C to stop) |
 | `docker compose up -d` | Start or update the stack in the background |

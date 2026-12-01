@@ -5,11 +5,13 @@ something to read before the real pipeline produces data. This page uses that da
 explain the schema in [`../migrations/V001__schema_v1.sql`](../migrations/V001__schema_v1.sql):
 what each table is for, which service writes it, and queries to run against it.
 
-> **Scope note (2026-10-28):** the seed covers the full schema, including tables that only
-> stretch features write (`coverage_gaps`, `alerts`, `reviews`, `ingest_stats`, verdicts;
-> see the architecture doc §11). In the committed plan, `excursions` are written by basic
-> excursion detection, and the "processor" rows below that write gaps, alerts and verdicts
-> describe stretch work.
+> **Scope note (updated 2026-11-30):** the seed covers the full schema, including tables
+> that only stretch features write (architecture doc §11). Most of those features now
+> exist: the processor writes `excursions`, verdicts, `coverage_gaps`, and `alerts`; ingest
+> writes `device_events` and `connectivity_sessions`; and the API writes `shipments`,
+> `reviews`, and `audit_log` entries. Only `ingest_stats` and `rejected_messages` are
+> still written by nothing but the seed. Seeded shipments are marked `seeded = true`
+> (V010), and the processor never changes their excursions or verdicts.
 
 ## Loading and resetting
 
@@ -95,11 +97,11 @@ next one may depart at the moment the last one arrived).
 | `connectivity_sessions` | **ingest** (status/LWT topic) | online/offline intervals per truck | 15 |
 | `coverage_gaps` | **processor** | missing `seq` ranges: `open` → `backfilled` or `lost` | 3 |
 | `excursions` | **processor** | out-of-range episodes with peak, degree-minutes, live/retroactive | 6 |
-| `alerts` | **processor** | excursion, coverage gap and offline alerts; acknowledged by a person | 12 |
+| `alerts` | **processor** | excursion, coverage gap, offline, and verdict-change alerts; acknowledged by a person (API) | 12 |
 | `reviews` | API | the reviewer's outcome and notes; append-only | 4 |
 | `audit_log` | everyone | who did what, when; append-only (UPDATE/DELETE raise an error) | 43 |
-| `ingest_stats` | **ingest** | received / stored / duplicates / late per time window | 27 |
-| `rejected_messages` | **ingest** | payloads that failed validation, kept instead of dropped | 5 |
+| `ingest_stats` | ingest (stretch; seed only so far) | received / stored / duplicates / late per time window | 27 |
+| `rejected_messages` | ingest (stretch; seed only so far) | payloads that failed validation, kept instead of dropped | 5 |
 
 Points that are easy to miss:
 
@@ -127,8 +129,9 @@ FROM shipments ORDER BY departed_at DESC NULLS FIRST;
 ```
 
 **2. A shipment timeline in 5-minute bands: Safe / Excursion / No Data / Backfilled.**
-This is roughly what the timeline endpoint will need. TimescaleDB's `time_bucket` does
-the bucketing. Try it on SHIP-0004 to see `No Data`.
+This is roughly what `GET /api/shipments/{id}/timeline` returns (it's built in C# by
+`TimelineBuilder`, with the rules in `contracts/api-draft.md`). TimescaleDB's
+`time_bucket` does the bucketing. Try it on SHIP-0004 to see `No Data`.
 
 ```sql
 WITH s AS (SELECT * FROM shipments WHERE shipment_id = 'SHIP-0005'),

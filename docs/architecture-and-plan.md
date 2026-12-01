@@ -1,7 +1,9 @@
 # Cold-Chain Shipment Monitor: Architecture & Plan (v4)
 
 SENG650 Group Project. Idea 1, extending the SENG564 WVICBA Shipment Quality Audit Platform.
-Status: v4. Scope reduced on 2026-10-28 to match the proposal and presentation; everything cut moved to **Stretch goals** (§11). Last updated 2026-10-28.
+Status: v4. Scope reduced on 2026-10-28 to match the proposal and presentation; everything cut moved to **Stretch goals** (§11). Last updated 2026-11-30.
+
+> **As of 2026-11-30:** the committed plan (§1–§9) is done, and so are most stretch goals: verdicts, reviews, alerts, sequence-gap tracking, shipment write endpoints, the server-side timeline, live updates, the fleet map, and an Azure cloud edition. §1–§9 still describe the committed scope as planned, with notes where the built system goes further; §11 marks what's done, and §12 records each decision.
 
 ## 1. Concept
 
@@ -22,7 +24,7 @@ Context note: most WVICBA carriers do **not** run refrigerated trucks. The failu
 | G3 | **Excursion detection, including late data:** cargo temperatures checked against the scenario's heat and freeze thresholds by `event_time`, so backfilled readings are checked when they arrive. The dashboard shows gaps as No Data. |
 | G4 | **Measured results:** the same outage scenarios with and without the buffer (Mode A vs. Mode B), scored against the simulator's ground truth. |
 
-Out of scope for the committed plan: maps and GPS display, real NOAA data, alerts, verdicts and reviews, reports, live push to the browser, ops metrics. See §11.
+Out of scope for the committed plan: maps and GPS display, real NOAA data, alerts, verdicts and reviews, reports, live push to the browser, ops metrics. See §11; maps, alerts, verdicts, reviews, and live push were added later as stretch goals.
 
 ## 2. Architecture (single VPS, 8 vCPU / 16 GB, Docker Compose)
 
@@ -53,6 +55,8 @@ Out of scope for the committed plan: maps and GPS display, real NOAA data, alert
 └───────────────────────────────────────────────────────────────────┘
 ```
 
+**As built (2026-11-30)**, beyond the diagram: Mosquitto also has a TLS listener on 8883 where trucks and ingest log in with X.509 client certificates; `Cargo.Processor` also sets verdicts, tracks sequence gaps, and raises alerts; `Cargo.Api` also has write endpoints behind an API key and a SignalR hub (`/hubs/live`) fed by Postgres NOTIFY triggers; and the dashboard has a fleet map. The same services also run on Azure (Event Grid MQTT, PostgreSQL Flexible Server, and Container Apps; `docs/azure-deployment-plan.md`).
+
 Why a single VPS:
 - Faster to set up.
 - One system clock makes detection-delay measurements exact, with no clock skew between hosts.
@@ -80,7 +84,7 @@ Ingest (core):
 - **Validate** required fields and ranges (or against the telemetry JSON Schema). Reject malformed or invalid messages and log them.
 - **Insert idempotently**: `INSERT ... ON CONFLICT DO NOTHING` on the readings unique key, so a reading delivered twice is stored once.
 
-Ingest hardening (persistent session, shared subscription, ack after commit, batching, duplicate counting, `NOTIFY`) is a stretch goal (§11).
+Ingest hardening (persistent session, shared subscription, ack after commit, batching, duplicate counting, `NOTIFY`) is a stretch goal (§11). Leo's ingest has had the persistent session and ack after commit since October, and reconnecting after a broker or database outage was added in Sprint 3; batching and duplicate counting were not added.
 
 ## 3. Telemetry
 
@@ -113,9 +117,9 @@ Used by the core:
 - `device_events`: door, boot
 - `excursions`: type, start/end, peak, `detected_at`
 
-Already in the schema for stretch features: `connectivity_sessions`, `coverage_gaps`, `alerts`, `reviews`, `audit_log`, `ingest_stats`, `rejected_messages`, and the verdict/review columns on `shipments`.
+Already in the schema for stretch features: `connectivity_sessions`, `coverage_gaps`, `alerts`, `reviews`, `audit_log`, `ingest_stats`, `rejected_messages`, and the verdict/review columns on `shipments`. All but `ingest_stats` and `rejected_messages` are written now (V006–V011 added what they needed).
 
-Readings are linked to a shipment **by truck and time window** (view `shipment_readings`, migration V003). Shipments for scenarios and demos are loaded with SQL (seed or scenario scripts); creating them through the API is stretch.
+Readings are linked to a shipment **by truck and time window** (view `shipment_readings`, migration V003). Shipments for scenarios and demos are loaded with SQL (seed or scenario scripts); creating them through the API is stretch. (Done 2026-11-30: the eval harness and the dashboard create shipments through the API; the dev seed is still SQL.)
 
 **Timeline states per interval (dashboard):** Safe · Excursion · No Data · Backfilled (arrived late).
 
@@ -127,7 +131,7 @@ Readings are linked to a shipment **by truck and time window** (view `shipment_r
 - **Late data is still checked:** `Cargo.Processor` re-checks every 15 seconds each shipment that received readings since the last check (selected by `received_at`), over all its readings by `event_time`. A reading that arrives from the buffer after an outage is checked the same way as a live one, and an excursion found only from buffered readings is labeled `retroactive`.
 - **Excursion rule:** cargo temperature above the heat threshold or below the freeze threshold, on any probe. A run of out-of-range readings is one excursion. A gap in the readings does not end it, because missing data is not evidence of recovery: only a reading with every probe back in range does, and the excursion ends at the last out-of-range reading. Re-checks update the stored excursion (matched by type and overlapping time) rather than adding a new one. Rules only, no ML. Minimum-duration limits and degree-minutes are stretch.
 - **Data completeness:** the share of 10-second slots in a window that hold at least one reading. Each excursion stores the completeness of its own window, so a stretch with missing data never reads as 100%.
-- **No false "safe":** the dashboard shows any interval without readings as No Data. Sequence-gap tracking in the database (`coverage_gaps`) is stretch.
+- **No false "safe":** the dashboard shows any interval without readings as No Data. Sequence-gap tracking in the database (`coverage_gaps`) is stretch (done 2026-11-30, V008). A shipment with missing data gets the verdict Incomplete / Unable to Verify, never Not Flagged.
 
 ## 6. Evaluation
 
@@ -137,10 +141,11 @@ Seeded scenarios run identically under each mode and are scored against the simu
 - **Variables:** outage length (e.g., 1, 5, 15, 60 min sim time), when the excursion starts relative to the outage, number of trucks.
 - **Metrics:** readings lost, duplicate readings stored, excursions detected vs. ground truth, detection delay (excursion start → `detected_at`).
 - **Targets for Mode B:** 0 lost, 0 duplicates stored, every excursion detected.
+- **Results:** Mode B met every target in all 12 of its runs in the Nov 17 matrix; Mode A lost from 0.83% to 37.5% of TRK-07's readings, depending on the outage. In that matrix every excursion outlasted its outage, so both modes had a recall of 1. A short-freeze case added on Nov 30, an excursion that starts and ends inside the outage, gives Mode A a recall of 0 and Mode B 3/3. Tables: `eval/results/summary/`.
 
 ## 7. Dashboard (core)
 
-React + Vite, reading from `Cargo.Api` (polling; no live push).
+React + Vite, reading from `Cargo.Api` (polling; no live push). *As built:* live updates over SignalR, with polling kept as a fallback; a fleet map; Alerts and New shipment pages; and a Review card on each arrived shipment.
 - **Trucks:** online/offline status and last reading time for each truck. No map.
 - **Shipments:** list with status and excursion count.
 - **Shipment detail:** cargo temperature chart over time with the heat and freeze thresholds, excursions marked, and gaps shown as No Data; list of excursions.
@@ -178,7 +183,7 @@ Everyone writes tests for their own component and a section of the report.
 
 None of these are committed. Several already have scaffolding in the repo; it stays, but nothing in the core depends on it.
 
-**Done (2026-11-30):** the shipment endpoints (`POST /api/shipments`, `/depart`, `/arrive`; see `contracts/api-draft.md`). Shipments can now be created through the API; the seed and eval scripts still load theirs with SQL.
+**Done (2026-11-30):** the shipment endpoints (`POST /api/shipments`, `/depart`, `/arrive`; see `contracts/api-draft.md`). Shipments can now be created through the API, and the eval harness and the dashboard's New shipment page do; the dev seed still loads its ten with SQL. Everything marked done below is on the VPS.
 
 **Device side and data**
 - **Real NOAA weather:** GHCN-D daily TMAX/TMIN from `s3://noaa-ghcn-pds` for 3–4 WV routes on real historical days, interpolated to hourly with a diurnal curve (`sim/scripts/fetch_noaa.py`, `sim/src/truck_sim/ambient/noaa.py`, `sim/data/noaa/`). Optional upgrade: NOAA ISD hourly observations.
@@ -187,12 +192,12 @@ None of these are committed. Several already have scaffolding in the repo; it st
 - **Real hardware "truck":** an ESP32 (or Shelly H&T) publishing the same payload to the same broker; parts list and experiments (thermal-model calibration, real Wi-Fi store-and-forward) are in `hardware/README.md`.
 
 **Cloud side**
-- **Ingest hardening:** persistent session (clean session off) and shared subscription `$share/ingest/...` for 1–2 workers; manual acknowledgement after the database commit; batching through a `Channel<T>` with multi-row `INSERT ... unnest` or COPY; duplicate and lateness counts in `ingest_stats`; invalid messages stored in `rejected_messages`; `NOTIFY readings_ingested` after commit.
-- **Processor features:** sequence-gap tracking (`coverage_gaps`: open → backfilled or lost; **done 2026-11-30**), connectivity sessions from status/LWT, re-evaluation of dirty windows when late data arrives, live and labelled **retroactive** alerts (**done 2026-11-30**: excursions, verdict changes, coverage gaps, and offline), minimum-duration and degree-minute excursion rules.
+- **Ingest hardening:** persistent session (clean session off) and shared subscription `$share/ingest/...` for 1–2 workers; manual acknowledgement after the database commit; batching through a `Channel<T>` with multi-row `INSERT ... unnest` or COPY; duplicate and lateness counts in `ingest_stats`; invalid messages stored in `rejected_messages`; `NOTIFY readings_ingested` after commit. **Done:** the persistent session and acknowledgement after commit (in Leo's ingest since October), and reconnecting after a broker or database outage (PRs #17 and #20). The `$share` subscription is the code's default and is used on Azure; the VPS uses a plain one because Mosquitto 2.0 drops `$share` subscriptions on restart. V009's triggers send the NOTIFY instead. **Not done:** batching, `ingest_stats`, and `rejected_messages` (invalid messages are logged).
+- **Processor features:** sequence-gap tracking (`coverage_gaps`: open → backfilled or lost; **done 2026-11-30**), connectivity sessions from status/LWT (**done 2026-11-21**, written by ingest), re-evaluation of dirty windows when late data arrives (done in the core: the processor re-checks every shipment that received readings), live and labelled **retroactive** alerts (**done 2026-11-30**: excursions, verdict changes, coverage gaps, and offline), minimum-duration and degree-minute excursion rules.
 - **SENG564 audit workflow:** shipment verdicts (Not Flagged · Flagged · Incomplete / Unable to Verify · Flagged + Incomplete), reviewer outcomes (Concern Found / No Concern Found / Not Enough Information), append-only `audit_log` entries. **Done 2026-11-30:** verdicts (#22) and reviewer outcomes with `audit_log` entries (review endpoint, review card, and a Needs review filter).
-- **API additions:** `/timeline`, `/alerts`, and review endpoints (all done 2026-11-30), CSV/PDF reports (QuestPDF, CsvHelper), SignalR live feed (`Cargo.Api/Hubs/LiveHub.cs`; **done 2026-11-30**), API authentication for review actions.
+- **API additions:** `/timeline`, `/alerts`, and review endpoints (all done 2026-11-30), CSV/PDF reports (QuestPDF, CsvHelper), SignalR live feed (`Cargo.Api/Hubs/LiveHub.cs`; **done 2026-11-30**), API authentication for review actions (**done 2026-11-30**: one shared write key, `X-Api-Key`, on every `POST`; no per-user accounts).
 - **Ingest performance:** throughput and latency during a reconnect burst; batch-size tuning.
-- **More testing:** broader Testcontainers coverage of ingest, processor and API.
+- **More testing:** broader Testcontainers coverage of ingest, processor and API (much of it added with each stretch PR).
 
 **Dashboard**
 - Fleet map (Leaflet + OSM tiles; **done 2026-11-30**), incident replay, alert feed and review flow (done 2026-11-30), report export, live updates over SignalR (done 2026-11-30).
@@ -204,7 +209,7 @@ None of these are committed. Several already have scaffolding in the repo; it st
 
 **Infrastructure**
 - Prometheus + Grafana ops metrics (in `docker-compose.yml` already).
-- A two-host or AWS IoT Core deployment.
+- A two-host or AWS IoT Core deployment. **Done differently (2026-11-30):** an Azure cloud edition on managed services (`scripts/azure/`, `docs/azure-deployment-plan.md`).
 
 ## 12. Decisions log
 

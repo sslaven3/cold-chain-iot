@@ -20,8 +20,8 @@ Trucks reach Azure only through the Event Grid MQTT broker.
 ```
                            ┌─────────────────────── Azure resource group ───────────────────────┐
 ┌─────────────────────┐    │ ┌──────────────────┐   ┌──────────────────┐                        │
-│ Truck simulator ×12 │───▶│ │ Event Grid MQTT  │──▶│ Cargo.Ingest ×2  │──▶┌──────────────────┐ │
-│ laptop or VPS       │    │ │ namespace, certs │   │ Container App    │   │ PostgreSQL       │ │
+│ Truck simulator ×12 │───▶│ │ Event Grid MQTT  │──▶│ Cargo.Ingest ×1  │──▶┌──────────────────┐ │
+│ Container App       │    │ │ namespace, certs │   │ Container App    │   │ PostgreSQL       │ │
 └─────────────────────┘    │ │ TLS 8883         │   └──────────────────┘   │ Flexible Server  │ │
                            │ └──────────────────┘   ┌──────────────────┐   │ TimescaleDB      │ │
                            │                        │ Cargo.Processor  │◀─▶│                  │ │
@@ -40,7 +40,7 @@ Trucks reach Azure only through the Event Grid MQTT broker.
                            └────────────────────────────────────────────────────────────────────┘
 ```
 
-The services and their wiring are the same as on the VPS. Mosquitto becomes an Event Grid namespace, Postgres becomes a managed server, and Caddy is replaced by Container Apps' built-in HTTPS ingress. Ingest runs two replicas that share one certificate and a `$share` subscription. Only the dashboard (and the API, if the browser calls it directly) is public; ingest and the processor have no ingress.
+The services and their wiring are the same as on the VPS. Mosquitto becomes an Event Grid namespace, Postgres becomes a managed server, and Caddy is replaced by Container Apps' built-in HTTPS ingress. The plan was two ingest replicas sharing one certificate and a `$share` subscription; as built, ingest runs one replica (see [As built](#as-built-2026-11-30)). Only the dashboard is public: its nginx forwards `/api`, `/swagger`, and `/hubs` to the API, and ingest, the processor, and the simulator have no ingress. The simulator runs in Azure too, as its own Container App.
 
 ## Broker choice
 
@@ -69,9 +69,9 @@ Azure Event Grid's MQTT broker, with X.509 certificate logins. We compared the o
 Event Grid limits that matter to us:
 
 - **TLS only**, on port 8883 (or MQTT over WebSockets on 443). There's no plain port 1883.
-- **Sessions expire after at most 8 hours.** An ingest outage longer than that loses readings, so we run two replicas and alert when ingest is down.
-- **Queued messages per session:** documented as 100 or 1 MB (150 worked in the spike). With two replicas sharing the subscription, one restarting replica doesn't build a queue.
-- **At most 2 sessions per client name** in our setup (`maximumClientSessionsPerAuthenticationName`), which the provision script sets for the two ingest replicas.
+- **Sessions expire after at most 8 hours.** An ingest outage longer than that loses readings. The plan was two replicas; with the one we run, a restart is short, but an ingest outage of over 8 hours would lose what was queued.
+- **Queued messages per session:** documented as 100 or 1 MB (150 worked in the spike). With two replicas sharing the subscription, one restarting replica wouldn't build a queue; with one, readings queue while it restarts, and the trucks' own buffers hold the rest.
+- **At most 2 sessions per client name** in our setup (`maximumClientSessionsPerAuthenticationName`), which `up.sh` still sets, so a second ingest replica could be added later.
 - **Every client is registered** in the namespace, each with a certificate whose CN is its name: TRK-01 to TRK-12, cargo-ingest, and truck-watch, 14 in all.
 - **Provisioning quirk:** `az eventgrid namespace ca-certificate create` rejects a valid PEM file with a 400 error, so the scripts upload the CA through the ARM API (`az rest`) instead.
 
@@ -79,28 +79,28 @@ Event Grid limits that matter to us:
 
 Four changes, and the schema needs none: our only TimescaleDB feature is `create_hypertable` (V001), which the Azure build supports.
 
-1. **Certificates instead of passwords, on both brokers (done for the VPS stack).** `scripts/make-mqtt-certs.sh` makes a project CA and one client certificate per identity, with CN set to the identity (`TRK-01`, `cargo-ingest`, and so on). When `MQTT_TLS_DIR` is set, the simulator (`login()` in `sim/src/truck_sim/uplink.py`) calls `tls_set` with its truck's certificate and sends its ID as the username; `truck-watch --tls-dir` does the same. Ingest loads its certificate through MQTTnet's TLS options when `Mqtt__CertFile` is set (`Cargo.Ingest/MqttTls.cs`). With `Mqtt__CaFile` empty it trusts the system store, which is what Event Grid's public server certificate needs. On the VPS, Mosquitto's TLS listener 8883 has `require_certificate true` and `use_identity_as_username true`, so `infra/mosquitto/acl` doesn't change and one code path works with both brokers. For Azure, upload `infra/mosquitto/certs/ca/ca.crt` as the namespace CA and register each client with its CN as the authentication name. The CA's private key stays out of the repo.
-2. **Ingest session expiry.** `Options.cs` sets `SessionExpirySeconds` to 86,400 (24 hours). Make it a setting per environment and use 28,800 (8 hours) on Azure, which is the most Event Grid grants.
-3. **Two ingest replicas.** Set Cargo.Ingest's Container App to a minimum and maximum of 2 replicas. Both connect as `cargo-ingest` and share `$share/ingest/wvicba/v1/trucks/+/#`, which the spike confirmed.
-4. **Broker access rules in Event Grid.** Client groups `trucks` and `readers` (selected by a `role` attribute), topic spaces `truck-own` (`wvicba/v1/trucks/${client.authenticationName}/#`) and `all-trucks` (`wvicba/v1/trucks/+/#`), and Publisher/Subscriber bindings. This is the same setup as the spike's `provision.sh`, so the `up` script reuses it.
+1. **Certificates instead of passwords, on both brokers (done).** `scripts/make-mqtt-certs.sh` makes a project CA and one client certificate per identity, with CN set to the identity (`TRK-01`, `cargo-ingest`, and so on). When `MQTT_TLS_DIR` is set, the simulator (`login()` in `sim/src/truck_sim/uplink.py`) calls `tls_set` with its truck's certificate and sends its ID as the username; `truck-watch --tls-dir` does the same. Ingest loads its certificate through MQTTnet's TLS options when `Mqtt__CertFile` is set (`Cargo.Ingest/MqttTls.cs`). With `Mqtt__CaFile` empty it trusts the system store, which is what Event Grid's public server certificate needs. On the VPS, Mosquitto's TLS listener 8883 has `require_certificate true` and `use_identity_as_username true`, so `infra/mosquitto/acl` doesn't change and one code path works with both brokers. For Azure, upload `infra/mosquitto/certs/ca/ca.crt` as the namespace CA and register each client with its CN as the authentication name. The CA's private key stays out of the repo.
+2. **Ingest session expiry (done).** `Options.cs` defaults `SessionExpirySeconds` to 86,400 (24 hours); on Azure, `apps.py` sets `Mqtt__SessionExpirySeconds=28800` (8 hours), the most Event Grid grants.
+3. **Two ingest replicas (not done).** The plan was a minimum and maximum of 2, both connecting as `cargo-ingest` and sharing `$share/ingest/wvicba/v1/trucks/+/#`, which the spike confirmed. As built, it's one replica: ingest keeps a fixed client id for its persistent session, and Container Apps replicas have no stable names to make two.
+4. **Broker access rules in Event Grid (done).** Client groups `trucks` and `readers` (selected by a `role` attribute), topic spaces `truck-own` (`wvicba/v1/trucks/${client.authenticationName}/#`) and `all-trucks` (`wvicba/v1/trucks/+/#`), and Publisher/Subscriber bindings. This is the same setup as the spike's `provision.sh`, so the `up` script reuses it.
 
 Connection details and certificate paths come from environment variables, so the Compose setup on the VPS changes only in the Mosquitto config and the certificate mounts.
 
 ## Costs and saving money
 
-Taking things down saves almost all of the cost. The Event Grid namespace can't be stopped, so day to day we delete and recreate it, which takes a couple of minutes because the certificates are reused. Running costs are about $0.11 an hour for the four apps (0.25 vCPU and 0.5 GB each), about $0.02 an hour for the database, and about $0.04 an hour for the Event Grid namespace. The Container Apps free grant covers roughly the first 50 app-hours each month. These are approximate US list prices; confirm them in the Azure pricing calculator.
+Taking things down saves almost all of the cost. The Event Grid namespace can't be stopped, so day to day we delete and recreate it, which takes a couple of minutes because the certificates are reused. Running costs are about $0.14 an hour for the five apps (0.25 vCPU and 0.5 GB each, including the simulator), about $0.02 an hour for the database, and about $0.04 an hour for the Event Grid namespace: about $0.20 an hour in all. The Container Apps free grant covers roughly the first 50 app-hours each month. These are approximate US list prices; confirm them in the Azure pricing calculator.
 
 | Resource | How to turn it off | Charged while off |
 | --- | --- | --- |
 | Container Apps (Consumption plan) | Scale each app to 0 replicas | Nothing; a Consumption-only environment has no base charge |
 | PostgreSQL Flexible Server (B1ms) | `az postgres flexible-server stop` | Storage and backups, about $4 a month for 32 GB. **Azure restarts it on its own after 7 days.** |
 | Event Grid namespace | Can't be stopped; delete it and recreate it | Nothing once deleted. About $30 a month while it exists, plus $1 per million MQTT operations after the first million each month. |
-| Images | Pull from GitHub Container Registry (GHCR) instead of Azure Container Registry | $0. Azure Container Registry Basic would cost about $5 a month and can't be stopped. |
+| Images | Can't be stopped. (The plan was GHCR at $0; as built, Azure Container Registry Basic.) | About $0.17 a day, about $5 a month |
 | Log Analytics | Nothing to stop; set a daily cap | Billed per GB ingested, so about $0 when idle |
 
 - **Day to day:** stop the apps and the database, and delete the namespace. Expect a few dollars a month, mostly database storage.
 - **Breaks longer than a week, and the end of the semester:** delete the resource group, so the database doesn't restart itself and run up charges.
-- **Free credit:** the $200 credit runs out around Dec 13, which covers the Dec 2 presentation and the Dec 9 report.
+- **Free credit:** the $200 credit runs out around Dec 13, which covers the Dec 9 recording and report. Stopped, the stack costs about $0.30 a day.
 
 ## Scripting plan
 
@@ -108,12 +108,12 @@ Four scripts using the Azure CLI (`az`), with everything in one resource group s
 
 | Script | What it does | When we run it |
 | --- | --- | --- |
-| `up` | Creates the resource group, Log Analytics workspace with a daily cap, Container Apps environment, PostgreSQL server (TimescaleDB allowed and preloaded), the Event Grid namespace with our CA, clients, and access rules, and the four apps pulling images from GHCR. Then runs the migrate step once. Takes about 10–15 minutes, mostly the database. | Once, and again after a teardown |
-| `start` | Recreates the Event Grid namespace with the same name (so the host name doesn't change), starts the database and waits until it's ready, then scales the apps up (ingest to 2) | Before a work session or demo |
+| `up` | Creates the resource group, Log Analytics workspace with a daily cap, registry and images, Container Apps environment, PostgreSQL server (TimescaleDB allowed and preloaded), the Event Grid namespace with our CA, clients, and access rules, and the five apps. Then runs the migrate job. Takes about 15–20 minutes, mostly the database and the first image push. | Once, again after a teardown, and to deploy code changes |
+| `start` | Recreates the Event Grid namespace with the same name (so the host name doesn't change), starts the database and waits until it's ready, then scales the apps up (one replica each). About 7 minutes. | Before a work session or demo |
 | `stop` | Scales the apps to 0, stops the database, and deletes the namespace | After every session |
-| `teardown` | `az group delete` on the resource group | End of semester, or before a break longer than a week |
+| `teardown` | `az group delete` on the resource group (asks to confirm) | End of semester, or before a break longer than a week |
 
-The Event Grid steps come from `scripts/eventgrid-spike/provision.sh`. A new GitHub Actions workflow will build the images and push them to GHCR.
+The Event Grid steps come from `scripts/eventgrid-spike/provision.sh`. The plan had a GitHub Actions workflow push images to GHCR; as built, `build.sh` builds them with the local Docker and pushes them to the registry (see As built).
 
 ## As built (2026-11-30)
 

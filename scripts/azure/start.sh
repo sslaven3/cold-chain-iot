@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # Brings the stack back after stop.sh: recreates the Event Grid namespace with the same
 # name (so its host name doesn't change), starts the database and waits for it, then
-# scales the apps back up. About 5 minutes, mostly the database. Costs about $0.20 an
+# scales the apps back up. About 7 minutes, mostly the database. Costs about $0.20 an
 # hour while running.
 set -eu
 . "$(dirname "$0")/lib.sh"

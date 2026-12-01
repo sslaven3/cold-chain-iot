@@ -96,7 +96,7 @@ eventgrid_up() {
     az eventgrid namespace create -g "$RG" -n "$NS" -l "$REGION" \
       --topic-spaces-configuration "{state:Enabled}" -o none
   fi
-  # Two ingest replicas share one identity, and sessions last at most 8 hours.
+  # Up to two sessions per identity (room for a second ingest replica); sessions last at most 8 hours.
   az eventgrid namespace update -g "$RG" -n "$NS" \
     --topic-spaces-configuration "{maximumSessionExpiryInHours:8,maximumClientSessionsPerAuthenticationName:2}" \
     -o none
