@@ -126,6 +126,9 @@ for name in cargo-api cargo-processor cargo-ingest web truck-sim; do
   url="https://management.azure.com/subscriptions/$SUB/resourceGroups/$RG/providers/Microsoft.App/containerApps/$name?api-version=2025-07-01"
   az rest --method put --url "$url" --body "@$OUT/apps/$name.json" -o none
   wait_app "$name"
+  # After stop.sh, an unchanged definition (SKIP_BUILD=1) keeps the stopped revision.
+  rev=$(latest_revision "$name")
+  [ "$(revision_active "$name" "$rev")" = true ]     || az containerapp revision activate -g "$RG" -n "$name" --revision "$rev" -o none
 done
 rm -rf "$OUT/apps"   # the definitions hold secrets; Azure has them now
 

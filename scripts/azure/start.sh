@@ -1,8 +1,8 @@
 #!/usr/bin/env sh
 # Brings the stack back after stop.sh: recreates the Event Grid namespace with the same
 # name (so its host name doesn't change), starts the database and waits for it, then
-# scales the apps back up. About 7 minutes, mostly the database. Costs about $0.20 an
-# hour while running.
+# starts the apps (activates each revision and scales it up). About 7 minutes, mostly the
+# database. Costs about $0.20 an hour while running.
 set -eu
 . "$(dirname "$0")/lib.sh"
 require_login
@@ -18,11 +18,11 @@ state=$(az postgres flexible-server show -g "$RG" -n "$PG" --query state -o tsv)
 until [ "$(az postgres flexible-server show -g "$RG" -n "$PG" --query state -o tsv)" = Ready ]; do sleep 10; done
 echo "Ready."
 
-say "Scaling the apps up"
+say "Starting the apps"
 # cargo-api first: the dashboard's nginx resolves it when it starts.
 for entry in $APPS; do
   name=${entry%%:*}; replicas=${entry#*:}
-  scale_app "$name" "$replicas" "$replicas" && echo "$name: $replicas"
+  start_app "$name" "$replicas" && echo "$name: $replicas"
 done
 
 URL=$(az containerapp show -g "$RG" -n web --query properties.configuration.ingress.fqdn -o tsv)
