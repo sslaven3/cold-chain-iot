@@ -11,6 +11,7 @@ Connection string: EVAL_DATABASE_URL, e.g. postgresql://coldchain:...@127.0.0.1:
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import psycopg
@@ -67,9 +68,37 @@ def stored_excursions(conn: psycopg.Connection, shipment_id: str) -> list[Stored
     return [StoredExcursion(*r) for r in rows]
 
 
-def cleanup(conn: psycopg.Connection) -> tuple[int, int]:
-    """Delete evaluation excursions and shipments. Their readings stay (append-only)."""
+@dataclass(frozen=True)
+class Cleanup:
+    alerts: int
+    excursions: int
+    shipments: int
+    reviewed: list[str]  # kept: reviews are append-only, so a reviewed shipment can't go
+
+
+def cleanup(conn: psycopg.Connection) -> Cleanup:
+    """Delete evaluation shipments with their alerts and excursions, in one transaction.
+
+    Alerts go first: they reference both the shipment and its excursions (V007). Readings
+    stay (append-only), and so does a shipment someone reviewed, with its excursions and
+    alerts, because `reviews` rows can't be deleted.
+    """
     like = SHIPMENT_PREFIX + "%"
-    exc = conn.execute("DELETE FROM excursions WHERE shipment_id LIKE %s", (like,)).rowcount
-    shp = conn.execute("DELETE FROM shipments WHERE shipment_id LIKE %s", (like,)).rowcount
-    return exc, shp
+    # The EVAL- shipments that can be deleted, as a subquery for each statement.
+    doomed = """SELECT s.shipment_id FROM shipments s
+                WHERE s.shipment_id LIKE %(like)s
+                  AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.shipment_id = s.shipment_id)"""
+    p = {"like": like}
+    with conn.transaction():
+        reviewed = [r[0] for r in conn.execute(
+            """SELECT DISTINCT shipment_id FROM reviews WHERE shipment_id LIKE %(like)s
+               ORDER BY shipment_id""", p)]
+        alerts = conn.execute(
+            f"""DELETE FROM alerts
+                WHERE shipment_id IN ({doomed})
+                   OR excursion_id IN (SELECT id FROM excursions
+                                       WHERE shipment_id IN ({doomed}))""",
+            p).rowcount
+        exc = conn.execute(f"DELETE FROM excursions WHERE shipment_id IN ({doomed})", p).rowcount
+        shp = conn.execute(f"DELETE FROM shipments WHERE shipment_id IN ({doomed})", p).rowcount
+    return Cleanup(alerts, exc, shp, reviewed)
