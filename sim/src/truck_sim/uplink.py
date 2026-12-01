@@ -284,6 +284,7 @@ def login(client: mqtt.Client, cfg: SimConfig, identity: str, password: str) -> 
         return
     ca, cert, key = cfg.tls_files(identity)
     client.username_pw_set(identity)
+    # ca None: verify the broker against the system's trusted roots (Event Grid).
     client.tls_set(ca_certs=ca, certfile=cert, keyfile=key, cert_reqs=ssl.CERT_REQUIRED,
                    tls_version=ssl.PROTOCOL_TLS_CLIENT)
 

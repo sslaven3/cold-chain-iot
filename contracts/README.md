@@ -8,7 +8,7 @@ sides review.
 |---|---|---|---|
 | SQL schema | [`../db/migrations/`](../db/migrations/) | `migrate` container | ingest, excursion detection, API, eval harness |
 | MQTT payloads | `*.schema.json` here | `truck-sim` (and the optional ESP32, stretch) | `cargo-ingest` |
-| REST API | `openapi/openapi.json` (generated); until then the draft in [`api-draft.md`](api-draft.md) | `Cargo.Api` via Swashbuckle | `web/`, eval harness |
+| REST API | [`api-draft.md`](api-draft.md) (behavior, errors, live events) and the generated [`openapi/openapi.json`](openapi/openapi.json) (paths and request bodies) | `Cargo.Api` via Swashbuckle | `web/`, eval harness |
 
 `examples/` holds one valid payload per schema. Tests on **both** sides load them, so a
 schema change that breaks either side fails CI.
@@ -25,10 +25,16 @@ own subtree.
 | `.../events` | 1 | no | `event.schema.json` | Door, boot (shock and power: stretch) |
 | `.../status` | 1 | **yes** | `status.schema.json` | `online` on connect; Last Will publishes `offline` |
 
-Cloud ingest subscribes to `wvicba/v1/trucks/+/#` at QoS 1. Stretch: a shared
-subscription (`$share/ingest/wvicba/v1/trucks/+/#`) so 1–2 workers split the load, a
-persistent session, and manual ack after the DB commit. No `cmd` downlink topic is
-planned (decision 2026-10-23).
+Cloud ingest subscribes to `wvicba/v1/trucks/+/#` at QoS 1 with a persistent session,
+and acknowledges each message only after its database commit. The code's default is a
+shared subscription (`$share/ingest/wvicba/v1/trucks/+/#`), which Azure Event Grid uses;
+the VPS uses the plain filter because Mosquitto 2.0 drops `$share` subscriptions on a
+broker restart. No `cmd` downlink topic is planned (decision 2026-10-23).
+
+On the VPS, trucks and ingest log in on port 8883 with X.509 client certificates, and the
+certificate's CN is the username the ACL checks; port 1883 keeps passwords for tools.
+On Azure, Event Grid applies the same rule with client groups and topic spaces
+(`docs/azure-deployment-plan.md`).
 
 ## Identity and ordering rules
 
@@ -48,5 +54,8 @@ planned (decision 2026-10-23).
 ## OpenAPI
 
 `Cargo.Api` serves the live spec at `/swagger/v1/swagger.json`. Commit a snapshot to
-`openapi/openapi.json` whenever the API changes so the React client can be regenerated
-without a running server.
+`openapi/openapi.json` whenever the API changes. The current snapshot was taken from the
+VPS on 2026-11-30 (main at `e2573df`). It lists the paths, parameters, and request
+bodies, but not the `X-Api-Key` header; the minimal API declares a response type only for `/api/trucks`, so the response shapes are in
+[`web/src/api/types.ts`](../web/src/api/types.ts) and [`api-draft.md`](api-draft.md).
+`/api/health` is left out of the spec.

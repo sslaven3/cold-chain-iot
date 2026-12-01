@@ -1,9 +1,10 @@
-# REST API draft (dashboard ↔ Cargo.Api)
+# REST API (dashboard ↔ Cargo.Api)
 
-**Status: draft for review by both sides.** The dashboard is being built against these
-shapes with mock data. When `Cargo.Api` implements an endpoint, Swashbuckle's
-`openapi/openapi.json` becomes the source of truth; anything that differs from this page
-gets settled in that PR, and this page is deleted once every endpoint exists.
+**Status (2026-11-30): every endpoint below exists and is deployed.** This page started as
+the draft the dashboard was built against with mock data. It stays as the reference for
+what the generated spec doesn't say: behavior, errors, the write key, live events, and the
+timeline rules. Paths and request bodies are also in the OpenAPI snapshot,
+[`openapi/openapi.json`](openapi/openapi.json).
 
 - TypeScript types: [`web/src/api/types.ts`](../web/src/api/types.ts) (field-level comments)
 - Reference SQL that builds every response from the database:
@@ -38,7 +39,7 @@ and moved through their trip without SQL.
 |---|---|---|---|
 | `GET /api/health` | health check | exists | |
 | `GET /api/trucks` | `Truck[]` | exists | |
-| `GET /api/readings?shipmentId=&truckId=&from=&to=&limit=&order=&all=` | `Reading[]` | exists | Raw readings ordered by `eventTime`, newest first unless `order=asc`. `limit` is 1–1000 (default 100). `all=true` returns every reading with no limit; it needs a `shipmentId` and can't be combined with `limit`. `from`/`to` must be UTC, with `from` ≤ `to`. Invalid options return `400`. The dashboard's temperature chart is built from this. |
+| `GET /api/readings?shipmentId=&truckId=&from=&to=&limit=&order=&all=` | `Reading[]` | exists | Raw readings ordered by `eventTime`, newest first unless `order=asc`. `limit` is 1–1000 (default 100). `all=true` returns every reading with no limit; it needs a `shipmentId` and can't be combined with `limit`. `from`/`to` must be UTC, with `from` ≤ `to`. Invalid options return `400`. The temperature chart used to be built from this; it now comes from `/timeline`. |
 | `GET /api/shipments` | `ShipmentSummary[]` | exists | Newest departure first, scheduled ones on top. Filtering is client-side (10–100 rows). |
 | `GET /api/shipments/{id}` | `ShipmentDetail` | exists | Summary plus `profile`, `excursions`, `coverageGaps` (see Derived fields), and `reviews` (oldest first). |
 | `POST /api/shipments` | `ShipmentDetail` (201) | exists | Body: `shipmentId` (optional, generated as `SHIP-XXXXXXXX` when missing; letters, digits, `.`, `_`, `-`), `batchId`, `beerName`, `brewer`, `containerType` (`can`, `bottle`, or `keg`), `packagingMaterial` (optional), `profileId`, `carrierId`, `truckId`, and `origin` and `destination` (`name` required; `zip`, `lat`, and `lon` optional). Starts `scheduled` with verdict `Pending`. Optional `departedAt` and `arrivedAt` (zoned, not in the future, arrival not before departure; an arrival needs a departure) record a trip that already happened in one step: departing in the past with `/depart` leaves the trip open-ended until `/arrive`, and an open-ended past trip overlaps the truck's later trips. `Location` is the new shipment's URL. A duplicate id, or a recorded trip overlapping another on the same truck, is `409`; an unknown profile, carrier, or truck is `400`. |

@@ -5,10 +5,14 @@ Owner: **Sean**. Runs seeded outage scenarios under Mode A (no buffer) and Mode 
 lost, duplicates stored, excursions detected and detection delay. Mode B2 (live-first
 replay) and the proxy-vs-sensor comparison are stretch goals (architecture doc §11).
 
-The only thing the harness writes to the database is one shipment per run (ids start with
-`EVAL-`), so the processor links that run's readings to a shipment and checks them.
-`coldchain-eval cleanup` deletes those shipments and their excursions; the readings stay,
-because `readings` is append-only.
+Each run gets one shipment (ids start with `EVAL-`), so the processor links that run's
+readings to a shipment and checks them. The harness creates it through the API in one call
+(`POST /api/shipments` with the run's `departedAt` and `arrivedAt`; `api.py`), so it needs
+the API's address and write key. It reads the database directly only to score.
+`coldchain-eval cleanup` deletes those shipments with their excursions and alerts, in one
+transaction. The readings stay, because `readings` is append-only, and so does any `EVAL-`
+shipment someone reviewed (with its excursions and alerts), because `reviews` rows can't be
+deleted; `cleanup` lists those.
 
 ```
 eval/
@@ -17,14 +21,15 @@ eval/
 │   ├── scenarios.py        # one run spec -> a simulator scenario and its shipment window
 │   ├── truth.py            # reads ground_truth.jsonl; true excursions from every sample
 │   ├── score.py            # lost, duplicates stored, excursions detected, detection delay
-│   ├── db.py               # EVAL- shipments in, stored readings and excursions out
+│   ├── api.py              # creates each run's EVAL- shipment through the API (write key)
+│   ├── db.py               # stored readings and excursions out; cleanup
 │   ├── runner.py           # docker compose run truck-sim, once per run
 │   ├── summary.py          # scored runs -> one CSV
 │   ├── metrics.py          # small shared formulas
 │   ├── proxy_vs_sensor.py  # stretch: SENG564 NOAA rule vs. in-truck sensor verdict
 │   └── cli.py              # coldchain-eval plan | run | demo | score | summarize | cleanup
 ├── results/summary/        # curated result tables (committed)
-├── figures/                # charts for slides and the report (committed)
+├── figures/                # charts for slides and the report (none committed yet)
 └── tests/
 ```
 
@@ -71,6 +76,22 @@ cargo drops below 0 °C at about 39 min, bottoms near -2.4 °C, and is back abov
 about 65 min (measured with the simulator's thermal model). The modem is offline from
 30 to 90 min (60 min, the excursion starting 9 min in). It's one A/B pair; run names
 end in `_frz`, and the summary's `case` column tells the two cases apart.
+
+## Results
+
+The committed tables are in `results/summary/`:
+
+- **`mode_comparison_20261117t2206.csv`, the heat matrix (24 runs, Nov 17, 30x).**
+  Mode B: 0 readings lost, 0 duplicates stored, and a start error of 0 in all 12 runs;
+  its excursions were found `retroactive` whenever the cargo crossed the limit during the
+  outage. Mode A lost 0.83%, 4.17%, 12.0–12.5%, and 35.3–37.5% of TRK-07's readings for
+  the 1, 5, 15, and 60 minute outages, and its excursions started up to 59.7 minutes late.
+  Recall was 1.0 in both modes, because every excursion outlasted its outage.
+- **`mode_comparison_20261130t1847.csv`, the short-freeze case (one A/B pair, Nov 30,
+  30x).** Mode A: recall 0 (0 of 3: the 22-minute freeze plus two single-sample blips at
+  0 °C), 50.14% of TRK-07's readings lost, and the verdict Incomplete / Unable to Verify,
+  never Not Flagged. Mode B: 3 of 3 found `retroactive`, 0% lost, and the verdict
+  Flagged (freeze).
 
 ## Running a batch on the VPS
 

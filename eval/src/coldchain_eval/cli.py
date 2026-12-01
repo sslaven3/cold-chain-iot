@@ -7,7 +7,7 @@
                                               # one run for the live demo (scripts/demo.sh)
     coldchain-eval score <name>               # re-score one run from its manifest
     coldchain-eval summarize [--batch B]      # scored runs -> eval/results/summary/*.csv
-    coldchain-eval cleanup                    # delete EVAL- shipments and their excursions
+    coldchain-eval cleanup                    # delete EVAL- shipments, their excursions and alerts
 """
 
 from __future__ import annotations
@@ -77,8 +77,12 @@ def main() -> None:
     elif args.cmd == "cleanup":
         from . import db
         with db.connect() as conn:
-            exc, shp = db.cleanup(conn)
-        print(f"deleted {exc} excursions and {shp} shipments")
+            done = db.cleanup(conn)
+        print(f"deleted {done.shipments} shipments, {done.excursions} excursions, "
+              f"and {done.alerts} alerts")
+        if done.reviewed:
+            print("kept reviewed shipments (reviews are append-only): "
+                  + ", ".join(done.reviewed))
 
 
 if __name__ == "__main__":

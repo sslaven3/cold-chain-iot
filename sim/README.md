@@ -86,7 +86,10 @@ In compose, each truck logs in on the broker's TLS port 8883 with its own client
 certificate (`MQTT_TLS_DIR=/run/mqtt-certs`, holding `ca.crt` and `TRK-NN.crt`/`.key`). The
 broker takes the username from the certificate's CN, so the ACL still works by truck id.
 Leave `MQTT_TLS_DIR` empty to fall back to `MQTT_TRUCK_PASSWORD` on port 1883. The same
-settings work against Azure Event Grid MQTT.
+settings work against Azure Event Grid MQTT (`scripts/azure/`): there the folder has no
+`ca.crt`, so the simulator checks the broker's public certificate against the system's
+trusted roots, and it accepts lower-case file names (`trk-01.crt`), because Container
+Apps mounts secrets that way.
 
 `truck-watch` uses the ingest password on 1883 by default; `--tls-dir
 infra/mosquitto/certs/ingest --port 8883` logs in with the ingest certificate instead.

@@ -28,6 +28,7 @@ def test_without_a_cert_dir_the_truck_logs_in_with_its_password() -> None:
 
 
 def test_with_a_cert_dir_the_truck_uses_its_own_certificate_and_no_password(tmp_path) -> None:
+    (tmp_path / "ca.crt").write_text("private CA")
     c = RecordingClient()
     login(c, replace(SimConfig(), mqtt_tls_dir=str(tmp_path)), "TRK-04", "pw")
     # Event Grid needs the username to match the certificate's authentication name.
@@ -36,6 +37,24 @@ def test_with_a_cert_dir_the_truck_uses_its_own_certificate_and_no_password(tmp_
     assert Path(c.tls["certfile"]) == tmp_path / "TRK-04.crt"
     assert Path(c.tls["keyfile"]) == tmp_path / "TRK-04.key"
     assert c.tls["cert_reqs"] == ssl.CERT_REQUIRED
+
+
+def test_without_ca_crt_the_broker_is_checked_against_system_roots(tmp_path) -> None:
+    """Azure Event Grid presents a public certificate, so there's no ca.crt to trust."""
+    c = RecordingClient()
+    login(c, replace(SimConfig(), mqtt_tls_dir=str(tmp_path)), "TRK-04", "pw")
+    assert c.tls["ca_certs"] is None
+    assert c.tls["cert_reqs"] == ssl.CERT_REQUIRED
+
+
+def test_lower_case_secret_file_names_are_found(tmp_path) -> None:
+    """Azure Container Apps names secret files after lower-case secret names."""
+    (tmp_path / "trk-04.crt").write_text("cert")
+    (tmp_path / "trk-04.key").write_text("key")
+    c = RecordingClient()
+    login(c, replace(SimConfig(), mqtt_tls_dir=str(tmp_path)), "TRK-04", "pw")
+    assert Path(c.tls["certfile"]) == tmp_path / "trk-04.crt"
+    assert Path(c.tls["keyfile"]) == tmp_path / "trk-04.key"
 
 
 def test_cert_dir_comes_from_the_environment(monkeypatch) -> None:

@@ -10,6 +10,10 @@ still show up), and never reports a missing stretch of data as "safe".
 - Architecture and plan: [`docs/architecture-and-plan.md`](docs/architecture-and-plan.md)
   (committed scope in §1–§9; stretch goals in §11)
 - VPS setup (Rocky Linux 9 on IONOS): [`docs/vps-setup-runbook.md`](docs/vps-setup-runbook.md)
+- Azure cloud edition: [`docs/azure-deployment-plan.md`](docs/azure-deployment-plan.md) and
+  [`scripts/azure/`](scripts/azure/README.md)
+- REST API: [`contracts/api-draft.md`](contracts/api-draft.md) and the OpenAPI snapshot
+  [`contracts/openapi/openapi.json`](contracts/openapi/openapi.json)
 - SENG564 prototype brief (background): [`docs/reference/seng564-prototype-brief.md`](docs/reference/seng564-prototype-brief.md)
 
 ## Repository layout
@@ -18,12 +22,12 @@ still show up), and never reports a missing stretch of data as "safe".
 |---|---|---|
 | [`sim/`](sim/) | Truck simulator (Python): sensors, thermal model, store-and-forward, faults | Sean |
 | [`eval/`](eval/) | Evaluation harness (Python): outage scenarios, Mode A vs. B, scoring | Sean |
-| [`cloud/`](cloud/) | .NET solution: ingestion, excursion detection, read-only API, tests | Leo |
-| [`web/`](web/) | React + Vite dashboard (truck status, shipments, temperature chart in °F) | Sean |
+| [`cloud/`](cloud/) | .NET solution: ingestion, excursion detection, verdicts, alerts, REST API and live updates, tests | Leo (Sean: stretch features) |
+| [`web/`](web/) | React + Vite dashboard (fleet map, shipments, temperature timeline in °F, alerts, reviews) | Sean |
 | [`db/`](db/) | SQL-first schema (`migrations/*.sql`), migrate script, dev seed data + [schema tour](db/seed/README.md) | co-owned |
 | [`contracts/`](contracts/) | MQTT payload JSON Schemas, topic map, OpenAPI snapshot | co-owned |
 | [`infra/`](infra/) | Mosquitto and Caddy configs (Prometheus and Grafana are stretch) | Sean |
-| [`scripts/`](scripts/) | MQTT password and certificate generation, network-cut demo tooling | Sean |
+| [`scripts/`](scripts/) | MQTT password and certificate generation, the demo (`demo.sh`), the Azure edition (`azure/`) | Sean |
 | [`hardware/`](hardware/) | Optional ESP32 "truck" (stretch goal) | anyone |
 | [`docs/`](docs/) | Plan, runbook, report material | everyone |
 
@@ -49,10 +53,15 @@ docker compose ps
 | `/` | Dashboard |
 | `/swagger` | API docs (OpenAPI) |
 | `/api/health` | API + database health |
+| `/hubs/live` | Live updates (SignalR) |
 | `/grafana` | Ops metrics (stretch) |
 
 Locally Caddy uses its own self-signed certificate; accept the browser warning. On the VPS,
 set `DOMAIN` in `.env` to the server's DNS name and Caddy gets a Let's Encrypt certificate.
+
+Reads (`GET`) are open. Every `POST` (new shipment, depart, arrive, review, acknowledge an
+alert) needs the write key from `API_WRITE_KEY` in `.env`, sent as `X-Api-Key`; the
+dashboard asks for it once per browser. With `API_WRITE_KEY` empty, writes are off.
 
 Only Caddy publishes public ports (80/443). Postgres (`127.0.0.1:5432`) and the
 sim-control API (`127.0.0.1:8090`) bind to localhost; reach them over an SSH tunnel.
@@ -72,24 +81,33 @@ Per-component dev loops are in each folder's README.
 
 ## Status
 
-As of 2026-11-17 (Sprint 3, Nov 11 – 25): the whole pipeline runs on the VPS. Twelve
-simulated trucks publish over MQTT with store-and-forward buffering; ingest validates
-each message and stores it once; `Cargo.Processor` detects heat and freeze excursions,
-including from readings that arrive late from a truck's buffer; and the read-only API
-serves trucks, readings and shipments with their excursions. The dashboard runs on that
-API: truck status, the shipment list with excursion counts, and each shipment's
-temperature chart in °F with excursions and No Data periods marked.
+As of 2026-11-30 (Sprint 4, Nov 25 – Dec 9): the committed plan (§1–§9) is done, and so
+are most of the stretch goals. Twelve simulated trucks publish over MQTT with
+store-and-forward buffering, logging in with client certificates; ingest validates each
+message and stores it once, along with door and boot events and online/offline sessions;
+and `Cargo.Processor` finds heat and freeze excursions, including from readings that
+arrive late from a truck's buffer. On top of that, added Nov 22 – 30:
 
-For the evaluation, the simulator can also run without its buffer (`UPLINK_MODE=A`), and
-`coldchain-eval` runs the Mode A vs. Mode B outage matrix on the VPS and scores it against
-the simulator's ground truth (`eval/README.md`). Sprint 4 runs the full matrix, adds
-charts and the security check, and ends with the final documentation and a recorded demo
-on Dec 9.
+- **Verdicts and reviews:** each shipment gets a SENG564 verdict (Not Flagged, Flagged,
+  Incomplete / Unable to Verify, or Flagged + Incomplete), and a reviewer can record an
+  outcome on an arrived one. Every review and alert acknowledgment goes to `audit_log`.
+- **Alerts:** one per excursion (critical, marked retroactive when found from buffered
+  readings), verdict changes, sequence gaps (open, then backfilled or lost), and trucks
+  going offline.
+- **Shipments through the API:** create, depart, and arrive, behind a write key; the
+  dashboard's New shipment page and the eval harness use them.
+- **Dashboard:** a fleet map, each shipment's timeline (built on the server), alerts,
+  reviews, and live updates over SignalR.
+- **Evaluation:** the Mode A vs. Mode B matrix (24 runs, Nov 17) and a short-freeze case
+  (Nov 30) in which Mode A misses the excursion entirely; see `eval/README.md`.
+- **Azure cloud edition:** the same stack on Event Grid MQTT, PostgreSQL Flexible Server,
+  and Container Apps, created and removed by `scripts/azure/`. The VPS stays the primary
+  stack.
 
-Scope was reduced on 2026-10-28 to match the proposal. Some code in the repo is
-scaffolding for stretch goals (Processor alerts, the SignalR hub, the fleet map, NOAA and
-route fetchers, Mode B2, proxy vs. sensor, Grafana). It stays, but the committed plan
-doesn't depend on it; see the architecture doc §11.
+Still stretch (architecture doc §11): real NOAA weather and road routes, the ESP32 truck,
+reports, Mode B2, the proxy-vs-sensor comparison, and Grafana dashboards (Prometheus and
+Grafana run, but nothing is set up in them). Final documentation and a recorded demo and
+presentation video are due Dec 9.
 
 ## Workflow
 
