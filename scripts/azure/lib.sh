@@ -152,6 +152,39 @@ scale_app() { # name min max
   az containerapp update -g "$RG" -n "$1" --min-replicas "$2" --max-replicas "$3" -o none
 }
 
+latest_revision() { # name
+  az containerapp show -g "$RG" -n "$1" --query properties.latestRevisionName -o tsv
+}
+
+revision_active() { # name revision -> true or false
+  az containerapp revision show -g "$RG" -n "$1" --revision "$2" --query properties.active -o tsv
+}
+
+# Stops every replica of an app. min-replicas 0 alone is not enough: only apps with ingress
+# (web, cargo-api) get an HTTP scale rule that scales them to zero when idle. Ingest, the
+# processor, and truck-sim have no ingress and would keep one replica running, and billed.
+# Deactivating the revision stops them all; start_app activates it again.
+stop_app() { # name
+  scale_app "$1" 0 1
+  rev=$(latest_revision "$1")
+  if [ "$(revision_active "$1" "$rev")" = true ]; then
+    az containerapp revision deactivate -g "$RG" -n "$1" --revision "$rev" -o none
+  fi
+}
+
+start_app() { # name replicas
+  rev=$(latest_revision "$1")
+  if [ "$(revision_active "$1" "$rev")" != true ]; then
+    az containerapp revision activate -g "$RG" -n "$1" --revision "$rev" -o none
+  fi
+  scale_app "$1" "$2" "$2"
+}
+
+replicas() { # name -> running replicas of the latest revision
+  az containerapp revision show -g "$RG" -n "$1" --revision "$(latest_revision "$1")" \
+    --query properties.replicas -o tsv
+}
+
 # Starts a manual Container Apps job and waits for it to finish.
 run_job() { # name
   exe=$(az containerapp job start -g "$RG" -n "$1" --query name -o tsv)

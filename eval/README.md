@@ -92,6 +92,10 @@ The committed tables are in `results/summary/`:
   0 °C), 50.14% of TRK-07's readings lost, and the verdict Incomplete / Unable to Verify,
   never Not Flagged. Mode B: 3 of 3 found `retroactive`, 0% lost, and the verdict
   Flagged (freeze).
+- **`mode_comparison_20261201t2035.csv`, the same freeze pair on Azure (Dec 1, 30x).**
+  The simulator ran outside Azure with the trucks' certificates against Event Grid, with
+  the Azure truck-sim stopped for the run. Mode A: recall 0 (0 of 3), 50.28% lost, verdict
+  Incomplete / Unable to Verify. Mode B: 3 of 3 `retroactive`, 0% lost, Flagged (freeze).
 
 ## Running a batch on the VPS
 

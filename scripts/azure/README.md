@@ -25,7 +25,7 @@ Needs the Azure CLI (`az login` first), Docker Desktop (running), `openssl`, and
 
 ```sh
 sh scripts/azure/up.sh        # create everything (15-20 min the first time); prints the dashboard URL
-sh scripts/azure/stop.sh      # after every session: apps to 0, database stopped, Event Grid deleted
+sh scripts/azure/stop.sh      # after every session: apps stopped, database stopped, Event Grid deleted
 sh scripts/azure/start.sh     # before a session or demo (about 7 min)
 sh scripts/azure/teardown.sh  # end of the course: delete the resource group (asks to confirm)
 ```
@@ -52,7 +52,7 @@ names and CA.
 
 | | Running | Stopped (`stop.sh`) |
 |---|---|---|
-| 5 apps, 0.25 vCPU / 0.5 GB each | about $0.14/h | $0 (scaled to 0) |
+| 5 apps, 0.25 vCPU / 0.5 GB each | about $0.14/h | $0 (revisions deactivated) |
 | PostgreSQL B1ms, 32 GB | about $0.02/h | storage, about $4/month |
 | Event Grid namespace | about $0.04/h | $0 (deleted) |
 | Container Registry Basic | about $0.17/day | about $0.17/day |

@@ -1,0 +1,3 @@
+name,case,mode,outage_min,failure_offset_min,speed,truck_readings_expected,truck_readings_stored,truck_lost_pct,truck_buffered_stored,lost_pct,duplicates_stored,true_excursions,excursions_detected,recall,stored_excursions,first_start_vs_outage_min,first_detection,first_delay_sim_min,first_start_error_min
+eval_20261201t2035_01_a_o60_fp9_frz,freeze,A,60,9,30.0,720,358,50.28,0,4.27,0,3,0,0.0,0,11.0,,,
+eval_20261201t2035_02_b_o60_fp9_frz,freeze,B,60,9,30.0,720,720,0.0,365,0.0,0,3,3,1.0,3,11.0,retroactive,55.3,0.0
