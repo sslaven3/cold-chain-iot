@@ -160,12 +160,15 @@ revision_active() { # name revision -> true or false
   az containerapp revision show -g "$RG" -n "$1" --revision "$2" --query properties.active -o tsv
 }
 
-# Stops every replica of an app. min-replicas 0 alone is not enough: only apps with ingress
-# (web, cargo-api) get an HTTP scale rule that scales them to zero when idle. Ingest, the
-# processor, and truck-sim have no ingress and would keep one replica running, and billed.
-# Deactivating the revision stops them all; start_app activates it again.
+# Stopping and starting an app deactivate and activate its latest revision, and leave its
+# scale alone. Two reasons:
+#  - min-replicas 0 doesn't stop an app without ingress (ingest, the processor, truck-sim):
+#    only apps with ingress get an HTTP scale rule that scales them to zero when idle.
+#  - Scale settings belong to the revision, so changing them creates a new revision, and
+#    Container Apps runs the old and new revisions side by side for a while. Two truck-sim
+#    (or ingest) replicas use the same MQTT client ids and keep taking over each other's
+#    sessions on Event Grid; every takeover is an offline status, so an offline alert.
 stop_app() { # name
-  scale_app "$1" 0 1
   rev=$(latest_revision "$1")
   if [ "$(revision_active "$1" "$rev")" = true ]; then
     az containerapp revision deactivate -g "$RG" -n "$1" --revision "$rev" -o none
@@ -173,11 +176,14 @@ stop_app() { # name
 }
 
 start_app() { # name replicas
+  # Revisions stopped by the older stop.sh were scaled to 0. Rescale those while the old
+  # revision is still inactive, so the new revision starts alone.
+  min=$(az containerapp show -g "$RG" -n "$1" --query properties.template.scale.minReplicas -o tsv)
+  [ "$min" = "$2" ] || scale_app "$1" "$2" "$2"
   rev=$(latest_revision "$1")
   if [ "$(revision_active "$1" "$rev")" != true ]; then
     az containerapp revision activate -g "$RG" -n "$1" --revision "$rev" -o none
   fi
-  scale_app "$1" "$2" "$2"
 }
 
 replicas() { # name -> running replicas of the latest revision

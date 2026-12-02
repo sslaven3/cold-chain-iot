@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
-# Takes the Azure stack down to almost no cost between sessions: stops every app (scales
-# it to 0 and deactivates its revision; see stop_app in lib.sh), stops the database, and
+# Takes the Azure stack down to almost no cost between sessions: stops every app
+# (deactivates its revision; see stop_app in lib.sh), stops the database, and
 # deletes the Event Grid namespace (it can't be stopped and costs about $30 a month while
 # it exists). What's left costs a few dollars a month, mostly database storage, plus the
 # registry (about $0.17 a day).
